@@ -197,6 +197,21 @@ status() {
   # look only: who holds the watch page's port (a watch page not ours kept ours from starting, Sat 3:21 PM PT)
   say "listening on 127.0.0.1:8765: $(ss -ltnp 'sport = :8765' 2>/dev/null | tail -n +2 | tr -s ' ' | tr '\n' ';')"
   say "watch processes: $(pgrep -af 'doris watch' | tr '\n' ';')"
+  # look only: her newest live run's receipts, kinds and times only. A pass with no mail prints nothing,
+  # so this is where a quiet pass shows (Sat 3:33 PM PT: only her start line after the 3:30 pass).
+  R=$(ls -dt "$DORIS"/state/live/runs/*/ 2>/dev/null | head -1)
+  if [ -n "$R" ] && [ -f "${R}receipts.jsonl" ]; then
+    say "receipts in $(basename "$R"): $(python3 -c 'import collections, json, sys
+lines = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+kinds = collections.Counter(l["kind"] for l in lines)
+steps = collections.Counter(str(l["payload"].get("step")) for l in lines if l["kind"] in ("observed", "error"))
+last = lines[-1]
+print("%d lines; kinds: %s; steps seen: %s; last: seq %d %s at %s" % (
+    len(lines), ", ".join("%s %d" % kv for kv in sorted(kinds.items())),
+    ", ".join("%s %d" % kv for kv in sorted(steps.items())), last["seq"], last["kind"], last["ts"]))' "${R}receipts.jsonl" 2>&1)"
+  else
+    say "receipts: no run folder with receipts under $DORIS/state/live/runs"
+  fi
 }
 
 finish() {
@@ -213,6 +228,11 @@ with python3 -m doris stop." ;;
     WHAT="The Sat Nov 28 rehearsal's live run: python3 -m doris run --live on main in tmux doris-live, stopped with
 python3 -m doris stop. Wolf-only (Shane, 2:13 PM PT): the two emails came from the wolf.whizz test account
 (tests/tools/rehearsal.sh wolf). Rae's Gmail was not signed in in time, so her path has still not run live."
+  elif [ "$1" = rehearsal ] && [ ! -e "$LOOP/rae-sent" ]; then
+    # neither marker: nobody's mail went. `touch $LOOP/rae-sent` by hand after Rae's two emails are sent.
+    WHAT="The Sat Nov 28 rehearsal's live run: python3 -m doris run --live on main in tmux doris-live, stopped with
+python3 -m doris stop. No mail was sent to her by us in it: Rae's Gmail was not signed in, and the wolf.whizz
+fallback pair (tests/tools/rehearsal.sh wolf) was not sent either. It is the first live run on ledger schema 4."
   fi
   [ -e "$LOOP/started" ] || die "no $LOOP/started: no run of this script's is going"
   cd "$DORIS" || die "no $DORIS"
