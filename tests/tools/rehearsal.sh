@@ -194,6 +194,9 @@ wolf() {
 status() {
   say "processes: $(pgrep -af 'doris (run|_worker)' | wc -l) doris run, $(pgrep -af 'doris watch' | wc -l) watch; tmux: $(tmux ls 2>/dev/null | cut -d: -f1 | tr '\n' ' ')"
   say "her output (last ${1:-60} lines):"; tail -n "${1:-60}" "$LOOP/run.out"
+  # look only: who holds the watch page's port (a watch page not ours kept ours from starting, Sat 3:21 PM PT)
+  say "listening on 127.0.0.1:8765: $(ss -ltnp 'sport = :8765' 2>/dev/null | tail -n +2 | tr -s ' ' | tr '\n' ';')"
+  say "watch processes: $(pgrep -af 'doris watch' | tr '\n' ';')"
 }
 
 finish() {
