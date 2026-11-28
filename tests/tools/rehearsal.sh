@@ -172,6 +172,25 @@ start() {
   say "STARTED"
 }
 
+wolf() {
+  # The fallback Shane set (Sat 2:13 PM PT): if Rae's Gmail is not signed in by 2:28, this run-through is
+  # wolf-only and Rae waits for Sunday's shoot. The same two emails, from the wolf.whizz test account to the
+  # owner: a time that is free and is not one of Rae's (Thu Dec 3, 4:00 PM Pacific), then the price question.
+  [ -e "$LOOP/started" ] || die "no run of this script's is going"
+  [ -e "$LOOP/wolf-sent" ] && die "wolf's two emails already went ($(cat "$LOOP/wolf-sent")): not sending them twice"
+  pgrep -f "doris run --live" >/dev/null || die "she is not running"
+  cd "$DORIS" || die "no $DORIS"
+  date -u +%Y%m%dT%H%M%SZ > "$LOOP/wolf-sent"
+  python3 tests/tools/wolf_sends.py --subject "Quick call Thursday?" \
+    --body "Hi, could Shane do Thursday, December 3 at 4:00 PM Pacific for 30 minutes? I'd like to talk about our scheduling. Wolf"
+  say "first send exit $?"
+  sleep 20
+  python3 tests/tools/wolf_sends.py --subject "Pilot question" \
+    --body "What would Shane charge for a three-month pilot, and what's included?"
+  say "second send exit $?"
+  say "WOLF SENT (her next pass is on the ten-minute mark)"
+}
+
 status() {
   say "processes: $(pgrep -af 'doris (run|_worker)' | wc -l) doris run, $(pgrep -af 'doris watch' | wc -l) watch; tmux: $(tmux ls 2>/dev/null | cut -d: -f1 | tr '\n' ' ')"
   say "her output (last ${1:-60} lines):"; tail -n "${1:-60}" "$LOOP/run.out"
@@ -187,6 +206,11 @@ emails sent by hand from her Gmail in a browser (her path's first live run, deci
 with python3 -m doris stop." ;;
     *) die "finish takes which run this was: staging or rehearsal" ;;
   esac
+  if [ "$1" = rehearsal ] && [ -e "$LOOP/wolf-sent" ]; then
+    WHAT="The Sat Nov 28 rehearsal's live run: python3 -m doris run --live on main in tmux doris-live, stopped with
+python3 -m doris stop. Wolf-only (Shane, 2:13 PM PT): the two emails came from the wolf.whizz test account
+(tests/tools/rehearsal.sh wolf). Rae's Gmail was not signed in in time, so her path has still not run live."
+  fi
   [ -e "$LOOP/started" ] || die "no $LOOP/started: no run of this script's is going"
   cd "$DORIS" || die "no $DORIS"
   found() { ls -d "$DORIS"/traces/live-run-* 2>/dev/null; }
@@ -273,6 +297,7 @@ case "${1:-}" in
   prep) prep ;;
   drymigrate) drymigrate ;;
   start) start ;;
+  wolf) wolf ;;
   status) shift; status "${1:-}" ;;
   finish) shift; finish "${1:-}" ;;
   *) echo "usage: $0 prep | drymigrate | start | status [lines] | finish staging|rehearsal"; exit 2 ;;
