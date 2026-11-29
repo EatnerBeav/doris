@@ -491,6 +491,36 @@ class KilledPartWay(Move):
         self.assert_nothing_written_again(s2)
 
 
+class AfterTheMeetingBegan(Move):
+    """A mail that reaches her once the meeting has begun moves nothing: "your call has moved from
+    [a call that took place]" would not be true, and the event of a meeting that happened stays."""
+    names = (REQUEST,)
+
+    def test_a_request_on_the_thread_after_the_meeting_is_held_and_the_meeting_stays(self):
+        self.run_once()
+        t1 = compose.new_message_id(DORIS, ROOT_KEY, "T1", 1)
+        add(self.root, "09-priya-follow-up.eml", (
+            "From: Priya Raman <priya@northwind.example>\r\n"
+            "To: Doris <doris.htm@fastmail.com>\r\n"
+            "Subject: Re: Quick call this week?\r\n"
+            "Date: Thu, 03 Dec 2026 09:00:00 -0800\r\n"
+            "Message-ID: <20261203.0900.priya.followup@northwind.example>\r\n"
+            "In-Reply-To: %s\r\n"
+            "References: <%s> %s\r\n"
+            "MIME-Version: 1.0\r\n"
+            "Content-Type: text/plain; charset=\"utf-8\"\r\n"
+            "Content-Transfer-Encoding: 7bit\r\n\r\n"
+            "Great talking yesterday. Could we do a follow-up on Thursday December 10 at 4:00 PM Central?\r\n"
+            % (t1, ROOT_KEY, t1)).encode("ascii"), {"forwarded": "no"})
+        s2 = self.restart_at("2026-12-03T17:05:00Z")                # the day after the meeting
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.closing(s2, "priya.followup"), ["hold:not_in_ledger"])
+        self.assertEqual([t for t in self.templates_sent(OWNER) if t == "S1"], ["S1"])
+        self.assertEqual(self.on_calendar(), [OLD])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed")])
+        self.assertEqual(self.writes(s2, "priya.followup"), [])
+
+
 class TheBookingAMoveTakesThePlaceOf(unittest.TestCase):
     """loop.moved_by reads which booking a message's move was written down to take off. It is never the
     message's own new booking: that one must not be removed by its own move."""

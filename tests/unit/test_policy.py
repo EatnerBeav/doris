@@ -408,6 +408,26 @@ class CancelAndMove(WhyIsListed):
         p = policy.decide(facts("move"))
         self.assertEqual(p.hold_code, "hold.not_in_ledger")
 
+    def test_a_cancel_or_a_move_that_reached_her_once_the_meeting_had_begun_holds(self):
+        # a meeting under way or over is nothing to cancel or move: "is cancelled" or "has moved" would
+        # not be true of it. Held whatever the mail asks, a new request on that thread included; and
+        # held when she cannot tell when the mail reached her
+        began = slot().start_utc
+        clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
+        for arrived in (began, began + dt.timedelta(hours=3), None):
+            for cls, kw in (("cancel", {}), ("move", {}), ("move", clear), ("meeting_request", clear)):
+                p = policy.decide(facts(cls, branch="2", thread=self.booked(), arrived=arrived, **kw))
+                self.assertEqual((p.action, p.hold_code, p.slot), ("hold", "hold.not_in_ledger", None),
+                                 (arrived, cls))
+
+    def test_a_cancel_or_a_move_that_reached_her_just_before_the_meeting_began_goes_on(self):
+        just_before = slot().start_utc - dt.timedelta(seconds=1)
+        clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
+        self.assertEqual(policy.decide(facts("cancel", branch="2", thread=self.booked(), arrived=just_before)).action,
+                         "cancel")
+        p = policy.decide(facts("move", branch="2", thread=self.booked(), arrived=just_before, **clear))
+        self.assertEqual((p.action, p.template), ("move", "T5"))
+
     def test_move_of_someone_elses_booking_holds_whatever_time_it_names(self):
         # ruling 7: only her booking for this sender moves; one clear time changes nothing
         other = self.booked(sender="other@else.example")

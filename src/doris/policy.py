@@ -278,9 +278,19 @@ def _open_length(thread):
     return caps.DEFAULT_LENGTH_MIN
 
 
+def _begun(booking, f):
+    """Her booking's meeting had already begun when this mail reached her, or she cannot tell: it is
+    under way or over, so it is nothing to cancel or move ("is cancelled" or "has moved" would not be
+    true of it, and the event of a meeting that took place stays on the calendar). When the mail
+    reached her is the same on every reading of it, so a restart never changes the answer."""
+    slot = booking.get("slot")
+    return slot is None or not _aware(f.arrived) or slot.start_utc <= f.arrived
+
+
 def _cancel(f):
     b = f.thread.live_booking
-    if b is None or b.get("sender") != f.sender:     # none, marked gone, or not this sender's
+    # none, marked gone, not this sender's, or a meeting that had already begun
+    if b is None or b.get("sender") != f.sender or _begun(b, f):
         return _hold("hold.not_in_ledger")
     return Plan(action="cancel", outcome="cancel", why=_why("policy.cancel_own"), template="T10",
                 booking_id=b["booking_id"])
@@ -296,14 +306,15 @@ def _move_length(parse, booking):
 
 
 def _move(f):
-    """Ruling 7. Only her own booking for this sender on this thread moves. One time that passes
+    """Ruling 7. Only her own booking for this sender on this thread moves, and only one whose meeting
+    had not begun when the mail reached her (_begun). One time that passes
     ruling 2 (the parser's verdict and the model's agreement, as for a direct booking) is booked
     first, then hers is removed, one reply (T5): the loop re-checks the time, and if it is not
     available the plan becomes on_move_unavailable's. Any other move is a cancel plus a fresh
     offer (T18), the sender's own times first."""
     t = f.thread
     b = t.live_booking
-    if b is None or b.get("sender") != f.sender:
+    if b is None or b.get("sender") != f.sender or _begun(b, f):
         return _hold("hold.not_in_ledger")
     parse = f.parse
     rule = getattr(parse, "length_rule", None)
