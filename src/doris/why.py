@@ -53,6 +53,8 @@ CODES = {
     "policy.decline_second_offer": "They declined the first offer: second offer with times not offered before.",
     "policy.no_thanks_close": "A plain no: offer closed, no reply.",
     "policy.cancel_own": "Cancel of her own booking on this thread: remove it, confirm, reply.",
+    "policy.held_cancel": ("Cancel of her own booking on a thread held for the owner: her event removed, "
+                           "nothing sent, the digest says so."),
     "policy.move_cancel_offer": "Move: cancel her booking, confirm the removal, offer fresh times.",
     "policy.collision_reoffer": "Another event landed during the booking: her event removed, offer fresh times.",
     "policy.file_fyi": "Newsletter, notification or FYI: file, no reply.",

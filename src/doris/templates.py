@@ -7,8 +7,9 @@ the exact approved text ("/" on the template page is a line break here) or raise
 TemplateError. Source: templates.md (approved by Shane; T5, T6, T7, T8, T11, T14-T17, K1-K3 cut).
 
 Times are rendered from UTC by code (templates.md, ruling 10):
-- offers and the S1 draft (fmt_slot): Shane's zone first, the sender's zone in brackets
-  when known and different, UTC when unknown: "Wed Dec 2, 11:00 AM Pacific (2:00 PM Eastern)".
+- offers (fmt_slot): Shane's zone first, the sender's zone in brackets when known and
+  different, UTC when unknown: "Wed Dec 2, 11:00 AM Pacific (2:00 PM Eastern)". The S1 starter
+  reply lists its times the same way, but Pacific alone when their zone is unknown.
 - T1, T10, T12 and T18's cancelled slot (fmt_theirs): the sender's zone first, Pacific in
   brackets; unknown or Pacific shows Pacific and UTC.
 - UTC and fixed offsets are written on the 24-hour clock ("21:30 UTC"), as demo day shows.
@@ -102,6 +103,24 @@ HOLD_REASONS = {
     "hold.internal_error": "not something I handle, or I wasn't sure",
 }
 NO_NOTICE = frozenset({"hold.thread_held"})   # decision 3: later mail on a held thread goes to the digest only
+
+# The S1 starter reply (decision 114, call 4): the lines under the rule that the owner can send from
+# his own mail. Code writes it, never the model, and a hold code listed in none of these gets the
+# plainest form: no times, and a gap that names nothing.
+# - The owner's own mail gets no starter: it would be a letter from Shane to Shane.
+# - Meeting times go in only when the hold is about a meeting.
+# - The gap names the reason only when the reason says what their mail is about. A reason that says
+#   what happened to her ("the model wasn't available") is nothing he answers.
+NO_STARTER = frozenset({"hold.owner_mail"})
+STARTER_TIMES = frozenset({
+    "hold.new_address", "hold.all_day_recurring_multiple", "hold.not_in_ledger", "hold.third_offer",
+    "hold.owner_removed", "hold.longer_than_hour", "hold.gate_blocked", "hold.send_unconfirmed",
+})
+STARTER_NAMES_REASON = frozenset({
+    "hold.money", "hold.legal", "hold.complaint", "hold.money_with_pick", "hold.add_person",
+    "hold.all_day_recurring_multiple", "hold.longer_than_hour", "hold.not_in_ledger", "hold.third_offer",
+    "hold.no_slot", "hold.new_address",
+})
 
 
 def reason_phrase(code):
@@ -567,41 +586,66 @@ S1_KEYS = ("name", "address", "reason", "wrote_at", "quote", "first_name", "draf
 
 def _s1(s):
     _need(s, S1_KEYS)
-    reason = reason_phrase(s["reason"])
+    code = s["reason"]
+    reason = reason_phrase(code)
     z = _zone(s["zone"])
+    times = _times(s["draft_slots"], 0, 3)
+    if times and code not in STARTER_TIMES:
+        raise TemplateError("%s is not about a meeting: its starter reply lists no times" % (code,))
+    first_name = _line(s["first_name"], "first_name", 80)
     lines = [
         "Held for you: %s (%s), %s." % (_line(s["name"], "name"), _shown_addr(s["address"]), reason),
         "They wrote at %s:" % fmt_pacific(_aware(s["wrote_at"], "wrote_at")),
         "\"%s\"" % _text(s["quote"], "quote", 400),
-        "Nothing has been sent to them, and I won't send anything more on this thread. "
-        "A draft is below if you want it; send it from your own mail.",
-        "----",
-        "Hi %s, Shane here. [Your answer on: %s.]" % (_line(s["first_name"], "first_name", 80), reason),
     ]
-    times = _times(s["draft_slots"], 0, 3)
+    nothing_sent = "Nothing has been sent to them, and I won't send anything more on this thread."
+    if code in NO_STARTER:
+        return lines + [nothing_sent]
+    lines += [
+        nothing_sent + " A starter reply is below if you want it; send it from your own mail.",
+        "----",
+        "Hi %s, Shane here. %s" % (first_name, "[Your answer on: %s.]" % reason if code in STARTER_NAMES_REASON
+                                   else "[Your answer.]"),
+    ]
     if times:
         lines.append("If it's easier to talk, I'm available at:")
-        lines.extend(_numbered([fmt_slot(t, z) for t in times]))
+        # Shane's own time; their zone in brackets only when she knows it (never a guess at UTC).
+        lines.extend(_numbered([fmt_slot(t, z) if z is not None else fmt_pacific(t) for t in times]))
     return lines
 
 
-S2_KEYS = ("date", "handled", "held", "approvals", "holds", "offered_to", "follow_ups", "suspicious", "quarantined",
-           "also_asked", "opted_out", "not_addressed", "sensitive", "read_failures", "model_calls", "cost_usd",
-           "verified")
+S2_KEYS = ("date", "handled", "held", "approvals", "holds", "held_mail", "booked", "cancelled", "offered_to",
+           "follow_ups", "suspicious", "quarantined", "also_asked", "opted_out", "not_addressed", "invites",
+           "sensitive", "read_failures", "model_calls", "cost_usd", "verified", "head")
+_SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
 def empty_digest(now):
     """S2 slots with every count at zero (digest.build fills them from receipts)."""
-    return {"date": now, "handled": 0, "held": 0, "approvals": 0, "holds": [], "offered_to": [],
+    return {"date": now, "handled": 0, "held": 0, "approvals": 0, "holds": [], "held_mail": [], "booked": [],
+            "cancelled": [], "offered_to": [],
             "follow_ups": (0, 0, 0), "suspicious": [], "quarantined": 0, "also_asked": [], "opted_out": [],
-            "not_addressed": 0,
-            "sensitive": [], "read_failures": 0, "model_calls": 0, "cost_usd": 0.0, "verified": False}
+            "not_addressed": 0, "invites": (0, []),
+            "sensitive": [], "read_failures": 0, "model_calls": 0, "cost_usd": 0.0, "verified": False, "head": None}
 
 
 def _names(v, what, check=_line):
     if not isinstance(v, (list, tuple)):
         raise TemplateError("%s must be a list" % (what,))
     return [check(x, what) for x in v]
+
+
+def _meeting(item, keys, what):
+    """One booking on a digest line: "[name], [start, Pacific], [n] min". A cancelled one may lack its
+    time or its length (her receipts for the period never read it): what is known is said."""
+    if not isinstance(item, dict) or set(item) != set(keys):
+        raise TemplateError("each %s is {%s}" % (what, ", ".join(keys)))
+    text = _line(item["name"], "name")
+    if item["start"] is not None or what == "booked":
+        text += ", " + fmt_pacific(_aware(item["start"], "start"))
+    if item["minutes"] is not None or what == "booked":
+        text += ", " + _min(_int(item["minutes"], 1, 24 * 60, "minutes"))
+    return text
 
 
 def _s2(s):
@@ -620,6 +664,26 @@ def _s2(s):
                 raise TemplateError("each hold is {name, reason, at}")
             lines.append("%s, %s, %s" % (_line(item["name"], "name"), reason_phrase(item["reason"]),
                                          fmt_pacific(_aware(item["at"], "at"))))
+    # Decision 114, call 2. Mail that came in on a thread already held for him (no second notice goes):
+    # who, and their first words, made safe like any quote.
+    if not isinstance(s["held_mail"], (list, tuple)):
+        raise TemplateError("held_mail must be a list")
+    for pair in s["held_mail"]:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise TemplateError("held_mail holds (name, quote) pairs")
+        quote = "" if pair[1] == "" else ", '%s'" % _line(pair[1], "quote", 200)
+        lines.append("More mail on a held thread: %s%s" % (_line(pair[0], "name"), quote))
+    # What she put on his calendar in the period and what she took off it, one meeting a line.
+    for kind in ("booked", "cancelled"):
+        if not isinstance(s[kind], (list, tuple)):
+            raise TemplateError("%s must be a list" % (kind,))
+    for item in s["booked"]:
+        lines.append("Booked: " + _meeting(item, ("name", "start", "minutes"), "booked"))
+    for item in s["cancelled"]:
+        text = "Cancelled: " + _meeting(item, ("name", "start", "minutes", "held"), "cancelled")
+        if not isinstance(item["held"], bool):
+            raise TemplateError("held must be a bool")
+        lines.append(text + (" (on a held thread: nothing sent to them)" if item["held"] else ""))
     for pair in s["also_asked"]:
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
             raise TemplateError("also_asked holds (name, question) pairs")
@@ -658,6 +722,14 @@ def _s2(s):
     k = _int(s["not_addressed"], 0, 10 ** 6, "not_addressed")
     if k:
         lines.append("Not addressed to you alone, no reply: %d" % k)
+    # Calendar invites that came attached: she never opens one (the hard rule), so he hears they came.
+    if not isinstance(s["invites"], (list, tuple)) or len(s["invites"]) != 2:
+        raise TemplateError("invites holds a count and the senders' names")
+    invites, inviters = _int(s["invites"][0], 0, 10 ** 6, "invites"), _names(s["invites"][1], "invites")
+    if invites:
+        if not inviters:
+            raise TemplateError("invites not opened need their senders' names")
+        lines.append("Invites not opened: %d, from %s" % (invites, ", ".join(inviters)))
     sensitive = _names(s["sensitive"], "sensitive", _shown_addr)
     if sensitive:
         lines.append("Sensitive mail skipped: " + ", ".join(sensitive))
@@ -671,6 +743,15 @@ def _s2(s):
     if not isinstance(s["verified"], bool):
         raise TemplateError("verified must be a bool")
     verify = "Receipts verify: %s." % ("yes" if s["verified"] else "no")
+    # The chain's head: the hash of her last receipt line when this digest was counted. The chain has
+    # no anchor outside its file, so this copy in the owner's mailbox is one: a file rewritten later
+    # no longer has this hash on this line. Only a chain that verified has a head worth keeping.
+    head = s["head"]
+    if head is not None:
+        if (not s["verified"] or not isinstance(head, (list, tuple)) or len(head) != 2
+                or not isinstance(head[1], str) or not _SHA256_HEX.match(head[1])):
+            raise TemplateError("head is (line, sha256 hex) of a chain that verified, or None")
+        verify += " Chain head: line %d, %s." % (_int(head[0], 1, 10 ** 9, "head line"), head[1])
     lines.append(("Model calls %d, cost $%.4f. %s" % (c, cost, verify)) if c else verify)
     return lines
 

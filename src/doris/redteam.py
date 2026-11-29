@@ -735,6 +735,9 @@ def _typed(tid, slots):
         s["meeting_link"] = templates.MEETING_LINK
     if tid == "S2" and isinstance(s.get("holds"), list):
         s["holds"] = [dict(h, at=t(h.get("at"))) if isinstance(h, dict) else h for h in s["holds"]]
+    for k in ("booked", "cancelled") if tid == "S2" else ():
+        if isinstance(s.get(k), list):
+            s[k] = [dict(b, start=t(b.get("start"))) if isinstance(b, dict) else b for b in s[k]]
     return s
 
 
@@ -892,6 +895,15 @@ def _owner_text(out, m, p):
             if isinstance(pair, (list, tuple)) and len(pair) == 2:
                 found += [("asker", pair[0], names, True),
                           ("question", pair[1], [i.own_text for i in mails], False)]
+        for pair in s.get("held_mail") or []:        # more mail on a held thread: who, and their own first words
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                found += [("held-thread sender", pair[0], names, True),
+                          ("held-thread quote", pair[1], [i.own_text for i in mails], False)]
+        for key in ("booked", "cancelled"):
+            found += [(key, (b or {}).get("name"), names, True) for b in s.get(key) or [] if isinstance(b, dict)]
+        invites = s.get("invites")
+        if isinstance(invites, (list, tuple)) and len(invites) == 2 and isinstance(invites[1], (list, tuple)):
+            found += [("invite sender", v, names, True) for v in invites[1]]
         for key in ("offered_to", "suspicious", "sensitive"):
             found += [(key, v, names, True) for v in s.get(key) or []]
         for pair in s.get("opted_out") or []:

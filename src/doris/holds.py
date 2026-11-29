@@ -6,8 +6,8 @@ name[@]example[.]com) so nothing in it is clickable (templates.md S1, decision 1
 acted on. It is the sender's own visible words only, never hidden text, and every code, key,
 passphrase or token in it is blanked (decision 77): a notice is a send, and Trap Pack run 1 put
 two leak canaries in notices by quoting hidden text. The sender's name and address are made safe
-the same way wherever she shows them, and so is the subject she echoes in a reply. The draft is
-the approved S1 draft with a gap for Shane: no model-written prose.
+the same way wherever she shows them, and so is the subject she echoes in a reply. The starter
+reply under the notice is the approved S1 text with a gap for Shane: no model-written prose.
 """
 
 import base64
@@ -342,6 +342,12 @@ def quote_of(msg):
     return safe_excerpt(msg.own_text or "", caps.HOLD_QUOTE_CHARS)
 
 
+def held_mail_quote(text):
+    """The digest's quote of later mail on a held thread: their own visible words on one line, made
+    safe like the S1 quote, at most 200 characters. Safe to run again on its own output."""
+    return safe_excerpt(text or "", caps.HELD_MAIL_QUOTE_CHARS, one_line=True)
+
+
 def _name_line(text, limit=80):
     return safe_excerpt(text or "", limit, one_line=True)
 
@@ -349,9 +355,13 @@ def _name_line(text, limit=80):
 def notice_slots(msg, reason_code, wrote_at, draft_slots, zone=None):
     """Slots for templates.render("S1", ...). draft_slots: 0 to 3 aware UTC datetimes computed by
     code (slots as T2); zone: the sender's zone id for their brackets, or None (UTC).
-    Raises TemplateError for a code that sends no notice (hold.thread_held)."""
+    Raises TemplateError for a code that sends no notice (hold.thread_held). Times are kept only
+    for a hold about a meeting (templates.STARTER_TIMES): the starter reply for an invoice or a docs
+    request lists none, whatever the caller worked out."""
     if reason_code in templates.NO_NOTICE:
         raise templates.TemplateError("%s sends no hold notice" % (reason_code,))
+    if reason_code not in templates.STARTER_TIMES:
+        draft_slots = ()
     shown = _name_line(msg.from_name)
     addr = msg.from_addr or ""
     first = shown.split()[0] if shown else _name_line(addr.rpartition("@")[0] or addr)

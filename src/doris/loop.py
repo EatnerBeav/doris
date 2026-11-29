@@ -63,8 +63,6 @@ NEW_OFFER_TEMPLATES = frozenset({"T2", "T3", "T4", "T13", "T18"})   # each one i
 REPLY_TEMPLATES = ("T1", "T2", "T3", "T4", "T10", "T12", "T13", "T18")   # her one reply to a message
 # Her own booking for a message that a kill or a stop left part way: picked up again, never made again.
 RESUMABLE_BOOKING_STATES = ("intent", "unconfirmed", "written", "confirmed", "collision_unresolved", "removed")
-NOTICE_WITHOUT_TIMES = frozenset({"hold.owner_mail", "hold.calendar_down", "hold.unknown_result", "hold.no_slot",
-                                  "hold.remove_failed", "hold.internal_error"})
 
 NUDGE_REFERENCES = 20                  # the thread's last Message-IDs a nudge's References header carries
 HALT_POLL_S = 1.0                      # how often a long run's wait looks for a halt itself
@@ -1260,8 +1258,10 @@ class _Run:
             self.supersede(e, plan.template)    # the kill may have come before its offer closed the earlier one
             self.file_follow_up(e, plan.template, f.parse.zone, self.booked_by(e))   # or before its follow-up was filed
             return self.close(e, "decided", plan.outcome, plan.why, template=plan.template)
-        if a == "thread_held":
-            return self.close(e, "held", plan.outcome, plan.why)
+        if a == "thread_held":              # no notice goes: the digest quotes their first words
+            return self.close(e, "held", plan.outcome, plan.why, quote=holds.held_mail_quote(e.msg.own_text))
+        if a == "held_cancel":
+            return self.held_cancel(e, f, plan)
         if a == "suppress":
             self.silence(e, "model")
             return self.close(e, "decided", "suppress", plan.why, dropped=0)
@@ -1474,6 +1474,25 @@ class _Run:
             return None
         if self.reply(e, f, "T10", {"start": slot.start_utc, "zone": f.parse.zone}, ics=attach, booking_id=bid):
             self.close(e, "decided", "cancel", plan.why, template="T10", booking_id=bid)
+
+    def held_cancel(self, e, f, plan):
+        """The same sender's cancel on a thread held for the owner (decision 114, call 3): her event
+        comes off the calendar exactly as any cancel's does (unbook: the gate, her ledger first, the
+        delete, a re-read), and that is all. No reply, no .ics, no notice: the thread stays the
+        owner's, and the held line carries the booking, its time and their first words for his
+        digest. It is written down as a cancel, so read again after a kill it finds the booking it
+        already took off and never removes anything twice. A delete the gate refuses or the calendar
+        does not confirm is a hold of its own, with its notice."""
+        bid = plan.booking_id
+        if e.action_id is None:
+            e.action_id = self.ledger.enqueue_action(self.run_id, e.key, "cancel", {
+                "template": None, "booking_id": bid, "thread": e.thread})
+            self.ledger.start_action(e.action_id)
+        slot = self.ledger.booking(bid)["slot"]
+        if not self.unbook(e, f, bid, slot):
+            return None
+        return self.close(e, "held", plan.outcome, plan.why, booking_id=bid, slot=_span(slot),
+                          quote=holds.held_mail_quote(e.msg.own_text))
 
     def move(self, e, f, plan):
         """A move is a cancel plus a fresh offer (ruling 7): the times are worked out first."""
@@ -1892,8 +1911,10 @@ class _Run:
             self.summary.hold_notices += 1
 
     def draft_times(self, e, code):
-        """The S1 draft's times, worked out by code like T2's; none when he is already booked."""
-        if code in NOTICE_WITHOUT_TIMES:
+        """The times in the S1 starter reply, worked out by code like T2's: only for a hold about a
+        meeting (templates.STARTER_TIMES; an invoice or a docs request gets none, and the calendar
+        is not read for it), and none when he is already booked."""
+        if code not in templates.STARTER_TIMES:
             return []
         live = self.ledger.live_booking_for_thread(e.thread)
         if live is not None and live.get("sender") == e.msg.from_addr:

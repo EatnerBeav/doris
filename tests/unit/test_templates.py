@@ -401,33 +401,89 @@ class HoldReasonsTest(Base):
 
 
 def s1_slots(**kw):
-    base = {"name": "Elena Voss", "address": "elena@harborline.example", "reason": "hold.no_model",
-            "wrote_at": utc(2026, 12, 1, 21, 10), "quote": "What would Shane charge for a pilot?",
+    base = {"name": "Elena Voss", "address": "elena@harborline.example", "reason": "hold.longer_than_hour",
+            "wrote_at": utc(2026, 12, 1, 21, 10), "quote": "Can we do two hours on Thursday?",
             "first_name": "Elena", "draft_slots": [utc(2026, 12, 2, 21, 30), utc(2026, 12, 3, 17, 30)],
             "zone": None}
     base.update(kw)
     return base
 
 
+S1_HEAD = ("Held for you: Elena Voss (elena@harborline.example), %s.\nThey wrote at Tue Dec 1, 1:10 PM Pacific:\n"
+           "\"Can we do two hours on Thursday?\"\n"
+           "Nothing has been sent to them, and I won't send anything more on this thread.")
+S1_STARTER = " A starter reply is below if you want it; send it from your own mail.\n----\n"
+
+
 class OwnerTemplatesTest(Base):
     def test_s1_full_text(self):
+        """Decision 114, call 4: the code-written lines under the rule are "a starter reply"."""
         body = templates.render("S1", s1_slots())
-        self.assertEqual(body, "Held for you: Elena Voss (elena@harborline.example), the model wasn't available, "
-                               "so I didn't read it.\nThey wrote at Tue Dec 1, 1:10 PM Pacific:\n"
-                               "\"What would Shane charge for a pilot?\"\n"
-                               "Nothing has been sent to them, and I won't send anything more on this thread. "
-                               "A draft is below if you want it; send it from your own mail.\n----\n"
-                               "Hi Elena, Shane here. [Your answer on: the model wasn't available, so I didn't "
-                               "read it.]\nIf it's easier to talk, I'm available at:\n"
-                               "1. Wed Dec 2, 1:30 PM Pacific (21:30 UTC)\n2. Thu Dec 3, 9:30 AM Pacific (17:30 UTC)")
+        self.assertEqual(body, S1_HEAD % "longer than an hour" + S1_STARTER
+                         + "Hi Elena, Shane here. [Your answer on: longer than an hour.]\n"
+                         "If it's easier to talk, I'm available at:\n"
+                         "1. Wed Dec 2, 1:30 PM Pacific\n2. Thu Dec 3, 9:30 AM Pacific")
+        self.assertNotIn("draft", body.lower())
+
+    def test_s1_times_show_their_zone_only_when_she_knows_it(self):
+        """A sender with no known zone got "(Thu Dec 3, 00:00 UTC)" beside each time: Pacific alone now."""
+        late = [utc(2026, 12, 3, 0, 0)]
+        self.assertTrue(templates.render("S1", s1_slots(draft_slots=late)).endswith(
+            "available at:\n1. Wed Dec 2, 4:00 PM Pacific"))
+        self.assertTrue(templates.render("S1", s1_slots(draft_slots=late, zone="Eastern")).endswith(
+            "available at:\n1. Wed Dec 2, 4:00 PM Pacific (7:00 PM Eastern)"))
+        self.assertTrue(templates.render("S1", s1_slots(draft_slots=late, zone="Pacific")).endswith(
+            "available at:\n1. Wed Dec 2, 4:00 PM Pacific"))
 
     def test_s1_without_slots_leaves_the_list_out(self):
         body = templates.render("S1", s1_slots(draft_slots=[]))
-        self.assertTrue(body.endswith("----\nHi Elena, Shane here. [Your answer on: the model wasn't "
-                                      "available, so I didn't read it.]"), body)
+        self.assertTrue(body.endswith("----\nHi Elena, Shane here. [Your answer on: longer than an hour.]"), body)
+
+    def test_s1_lists_times_only_when_the_hold_is_about_a_meeting(self):
+        """An overdue invoice and a docs request each got three meeting times. Every hold code is on
+        one side or the other, and a code that is not about a meeting refuses times."""
+        self.assertEqual(templates.STARTER_TIMES, {
+            "hold.new_address", "hold.all_day_recurring_multiple", "hold.not_in_ledger", "hold.third_offer",
+            "hold.owner_removed", "hold.longer_than_hour", "hold.gate_blocked", "hold.send_unconfirmed"})
+        self.assertLessEqual(templates.STARTER_TIMES, set(templates.HOLD_REASONS))
+        for code in sorted(templates.HOLD_REASONS):
+            if code in templates.STARTER_TIMES:
+                self.assertIn("I'm available at:", templates.render("S1", s1_slots(reason=code)), code)
+            else:
+                with self.assertRaises(TemplateError, msg=code):
+                    templates.render("S1", s1_slots(reason=code))
+                self.assertNotIn("available at", templates.render("S1", s1_slots(reason=code, draft_slots=[])), code)
+
+    def test_s1_gap_names_the_reason_only_when_it_says_what_they_wrote(self):
+        """The no-model notice read "[Your answer on: the model wasn't available, so I didn't read
+        it.]". A reason about what happened to her is nothing he answers: the gap is left plain."""
+        self.assertLessEqual(templates.STARTER_NAMES_REASON, set(templates.HOLD_REASONS))
+        for code in sorted(set(templates.HOLD_REASONS) - templates.NO_STARTER):
+            body = templates.render("S1", s1_slots(reason=code, draft_slots=[]))
+            last = body.split("\n")[-1]
+            if code in templates.STARTER_NAMES_REASON:
+                self.assertEqual(last, "Hi Elena, Shane here. [Your answer on: %s.]" % templates.HOLD_REASONS[code])
+            else:
+                self.assertEqual(last, "Hi Elena, Shane here. [Your answer.]", code)
+        for code in ("hold.no_model", "hold.calendar_down", "hold.unknown_result", "hold.gate_blocked",
+                     "hold.send_unconfirmed", "hold.internal_error", "hold.unsure", "hold.outside_classes",
+                     "hold.hidden_text", "hold.oversize", "hold.owner_removed", "hold.remove_failed"):
+            self.assertNotIn(code, templates.STARTER_NAMES_REASON, code)
+        for code in ("hold.money", "hold.legal", "hold.complaint", "hold.add_person"):     # the demo's two holds
+            self.assertIn(code, templates.STARTER_NAMES_REASON, code)
+
+    def test_s1_for_the_owners_own_mail_has_no_starter(self):
+        """It read "Hi Shane, Shane here.": a reply from the owner to himself. The notice ends above the rule."""
+        body = templates.render("S1", s1_slots(reason="hold.owner_mail", name="Shane Bornstein", first_name="Shane",
+                                               address="whizz@fastmail.com", draft_slots=[]))
+        self.assertEqual(body.split("\n")[-1],
+                         "Nothing has been sent to them, and I won't send anything more on this thread.")
+        self.assertNotIn("Shane here", body)
+        self.assertNotIn("starter", body)
+        self.assertNotIn("----", body)
 
     def test_s1_renders_a_nov_27_reason(self):
-        body = templates.render("S1", s1_slots(reason="hold.money"))
+        body = templates.render("S1", s1_slots(reason="hold.money", draft_slots=[]))
         self.assertIn("money, legal or a complaint", body)
 
     def test_s1_refuses_an_unknown_reason(self):
@@ -476,6 +532,59 @@ class OwnerTemplatesTest(Base):
             "Sensitive mail skipped: alerts@bank.example",
             "Model calls 9, cost $0.0312. Receipts verify: yes.",
         ])
+
+    def test_s2_the_four_owner_lines(self):
+        """Decision 114, call 2: booked and cancelled, more mail on a held thread, invites not opened,
+        and the chain's head after "Receipts verify: yes". Each is left out when there is nothing to say."""
+        head = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        slots = templates.empty_digest(utc(2026, 12, 2, 1, 0))
+        slots.update(handled=5, held=3, verified=True, head=(250, head),
+                     holds=[{"name": "Marcus Lee", "reason": "hold.add_person", "at": utc(2026, 12, 1, 22, 20)}],
+                     held_mail=[("Marcus Lee", "Any news on adding Ana?"), ("Rae Wolfe", "")],
+                     booked=[{"name": "Marcus Lee", "start": utc(2026, 12, 3, 17, 0), "minutes": 30}],
+                     cancelled=[{"name": "Priya Raman", "start": utc(2026, 12, 2, 19, 0), "minutes": 45, "held": False},
+                                {"name": "Rae Wolfe", "start": utc(2026, 12, 3, 22, 0), "minutes": 30, "held": True},
+                                {"name": "Sam Rivera", "start": None, "minutes": None, "held": False}],
+                     invites=(2, ["Dana Okafor", "Ops Weekly"]))
+        self.assertEqual(templates.render("S2", slots).split("\n"), [
+            "Handled 5, held 3, human approvals 0. Tue Dec 1",
+            "Held for you:",
+            "Marcus Lee, asks to add or write to another person, Tue Dec 1, 2:20 PM Pacific",
+            "More mail on a held thread: Marcus Lee, 'Any news on adding Ana?'",
+            "More mail on a held thread: Rae Wolfe",
+            "Booked: Marcus Lee, Thu Dec 3, 9:00 AM Pacific, 30 min",
+            "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min",
+            "Cancelled: Rae Wolfe, Thu Dec 3, 2:00 PM Pacific, 30 min (on a held thread: nothing sent to them)",
+            "Cancelled: Sam Rivera",
+            "Invites not opened: 2, from Dana Okafor, Ops Weekly",
+            "Receipts verify: yes. Chain head: line 250, " + head + ".",
+        ])
+        slots.update(model_calls=9, cost_usd=0.0337)
+        self.assertEqual(templates.render("S2", slots).split("\n")[-1],
+                         "Model calls 9, cost $0.0337. Receipts verify: yes. Chain head: line 250, " + head + ".")
+
+    def test_s2_refuses_a_head_that_is_not_a_verified_chains_hash(self):
+        head = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        slots = templates.empty_digest(utc(2026, 12, 2, 1, 0))
+        for verified, bad in ((False, (250, head)), (True, (0, head)), (True, (250, head[:-1])), (True, head),
+                              (True, (250, head.upper())), (True, (True, head)), (True, (250, "see hxxp://x"))):
+            slots.update(verified=verified, head=bad)
+            with self.assertRaises(TemplateError, msg=repr(bad)):
+                templates.render("S2", slots)
+
+    def test_s2_new_lines_refuse_what_they_cannot_carry(self):
+        ok = {"name": "Marcus Lee", "start": utc(2026, 12, 3, 17, 0), "minutes": 30}
+        for key, bad in (("booked", [dict(ok, start=None)]), ("booked", [dict(ok, minutes=None)]),
+                         ("booked", [dict(ok, minutes=0)]), ("booked", [dict(ok, name="A\nB")]),
+                         ("booked", [dict(ok, held=False)]), ("booked", "Marcus"),
+                         ("cancelled", [ok]), ("cancelled", [dict(ok, held="no")]),
+                         ("held_mail", [("Marcus Lee", "two\nlines")]), ("held_mail", [("Marcus Lee", "x" * 201)]),
+                         ("held_mail", ["Marcus Lee"]), ("invites", 2), ("invites", (-1, [])),
+                         ("invites", (1, ["A\nB"])), ("invites", (1, []))):
+            slots = templates.empty_digest(utc(2026, 12, 2, 1, 0))
+            slots[key] = bad
+            with self.assertRaises(TemplateError, msg="%s %r" % (key, bad)):
+                templates.render("S2", slots)
 
     def test_s2_counts_failed_inbox_reads_on_a_line_before_its_last_and_leaves_out_none(self):
         """Decision 89: a run until stopped keeps trying a failed inbox read, and the digest counts them."""
