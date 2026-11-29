@@ -91,6 +91,8 @@ No new features; the law and the scope stand. Bar: first place, and would Steve 
 ## Reliability, engineering, honesty
 
 - **done** · One calendar timeout with retry in the demo · Wolf
+- **done** · A short outage in a long run costs the owner nothing: the email stays unread up to three passes before any hold (perfection item 8, call 5) · Wolf · Sun Nov 29
+  - PR #61. In `run`, a model failure that can pass (no answer, a timeout, 408, 429, 5xx) or her calendar read failing twice before anything is written leaves the email unread with a `decided` receipt (step `wait`); the pass ends, and her next pass reads it again. After three passes (`caps.OUTAGE_PASSES`) it is held as before. A refused key, `demo`, `traps`, the gate's own re-read and anything after her write hold at once. `tests/unit/test_short_outage.py`.
 - **done** · Trap Pack report: every input, what she did, the outcome in the rubric's words (recover, retry, ask, stop cleanly, refused, not inspected), a plain line on each failure · Wolf
 - **done** · `.agentware.toml`, LICENSE (MIT) and the organizers' repo layout · Wolf
 - **done** · The one command from a fresh clone on three systems: [PR #19](https://github.com/EatnerBeav/doris/pull/19) · Wolf, then the judge-experience thread · Sat 1:35 AM

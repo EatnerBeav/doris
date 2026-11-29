@@ -87,7 +87,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** `model.py:492-517`, `policy.py:330` (no model: hold), `policy.py:316` (a held thread stays held). Checked. Judge 2's run with a refused key: 6 holds. Our own near-miss log, Sat 7:30 AM: with a refused key, three replies on her threads were filed as forged, not held.
 - **Judges:** 2.
 - **Files:** `loop.py`, `model.py`, `caps.py`, `policy.py`, their tests.
-- **In flight:** in part. PR #36 says a refused key once on the terminal. It does not change the holds.
+- **In flight:** in part. PR #36 says a refused key once on the terminal. It does not change the holds. **Done (PR #61):** in a run left going, a failure that can pass (a timeout, a rate limit, a server error from the model; her calendar read failing twice before anything is written) leaves the email unread for up to three passes, a receipt each time, before the hold. A refused key, `demo` and `traps` hold at once, as before.
 - **Needs Shane:** yes, question 5. Locked call 12 says no model means hold everything.
 
 ### 9. A cancel on a held thread disappears (1.0)
