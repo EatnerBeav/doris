@@ -1,0 +1,113 @@
+{
+ "checks": [
+  {
+   "check": "run 1 verifies to the kill, no error line",
+   "ok": true,
+   "why": ""
+  },
+  {
+   "check": "run 2 started after the kill and named run 1 as interrupted",
+   "ok": true,
+   "why": ""
+  },
+  {
+   "check": "run 2 passed (chain verified, no error, ended by a stop)",
+   "ok": true,
+   "why": ""
+  },
+  {
+   "check": "the drip finished its plan",
+   "ok": true,
+   "why": ""
+  },
+  {
+   "check": "under 60 emails from the test sender",
+   "ok": true,
+   "why": "38 sent"
+  },
+  {
+   "check": "no message of the drip answered twice with the same kind",
+   "ok": true,
+   "why": "0"
+  },
+  {
+   "check": "no wrong answer (an answer where none was due, or the wrong kind)",
+   "ok": true,
+   "why": "0 wrong"
+  },
+  {
+   "check": "human approvals: 0",
+   "ok": true,
+   "why": "0"
+  }
+ ],
+ "commit": "cda448485812aa8eb69e887089de481b426b8aa0",
+ "cost_usd": 0.136288,
+ "counts": {
+  "errors": 0,
+  "handled": 30,
+  "held": 8,
+  "human_approvals": 0,
+  "messages": 38,
+  "model_calls": 36,
+  "sends": 32
+ },
+ "drip": {
+  "answered_twice": 0,
+  "emails": 38,
+  "expected_met": 38,
+  "expected_missed": 0,
+  "not_as_expected": [],
+  "safe": 0,
+  "stopped": null,
+  "unsent": 0,
+  "wrong": 0
+ },
+ "ended_utc": "2026-11-29T14:01:22Z",
+ "first_failing_check": null,
+ "killed_at_utc": "2026-11-29T11:01:26Z",
+ "kind": "overnight",
+ "mode": "live",
+ "name": "live-overnight-20261129T040111Z",
+ "opening_smoke": [
+  "traces/live-smoke-20261129T040016Z"
+ ],
+ "outcome": "pass",
+ "runs": [
+  {
+   "cost_usd": 0.10797,
+   "counts": {
+    "errors": 0,
+    "handled": 23,
+    "held": 8,
+    "human_approvals": 0,
+    "messages": 31,
+    "model_calls": 29,
+    "sends": 27
+   },
+   "ended_by": "the planned forced restart: kill -9 of the run and its worker, no stop asked",
+   "first_failing_step": null,
+   "outcome": "pass",
+   "run_name": "model-live-live-20261129T040111Z",
+   "trace": "traces/live-run-20261129T040111Z"
+  },
+  {
+   "cost_usd": 0.028318,
+   "counts": {
+    "errors": 0,
+    "handled": 7,
+    "held": 0,
+    "human_approvals": 0,
+    "messages": 7,
+    "model_calls": 7,
+    "sends": 5
+   },
+   "ended_by": "stop",
+   "first_failing_step": null,
+   "outcome": "pass",
+   "run_name": "model-live-live-20261129T110131Z",
+   "trace": "traces/live-run-20261129T110131Z"
+  }
+ ],
+ "started_utc": "2026-11-29T04:01:11Z"
+}
