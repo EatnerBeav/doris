@@ -1163,7 +1163,8 @@ class _Run:
             self.error(e, "handle", exc)
         if e.closed:
             return None
-        if own is not None and self.ledger.booking(own["booking_id"])["state"] in ("written", "unconfirmed"):
+        now = self.ledger.booking(own["booking_id"]) if own is not None else None
+        if now is not None and now["state"] in ("written", "unconfirmed"):
             return self.hold_unconfirmed(e, f, own["booking_id"])
         return self.hold_code(e, code)
 
