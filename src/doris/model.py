@@ -278,17 +278,22 @@ _MEETING = _rx(r"\b(?:call|meet|meeting|chat|talk|time|available|availability|sc
 _QUESTION = re.compile(r"[^.!?\n]*\?")
 # Mail that only thanks or signs off asks for nothing ("Thanks so much for the help last week. Talk
 # soon!"): it is filed, never offered times. Every sentence must be one of the shapes in _COURTESY,
-# whole. The words after "thanks for" are free, except a word that may turn the thanks into something
-# else; with one of those the mail is read as it was before.
-_TURNS = ("and|but|so|if|when|can|could|would|will|please|let|let's|lets|love|like|want|need|happy|send|"
-          "give|considering|advance|next|tomorrow|schedule|scheduling|set|setting|arrange|arranging|book|"
-          "booking|find|finding"                                                         # a request
-          "|yes|yep|sure|ok|okay|perfect|great|good|fine|works?|take|either|any|both|first|second|third|"
-          "one|option|slot"                                                              # an answer to an offer
-          "|no|not|nothing|never|wasting|wasted|missing|missed|ignoring|ignored|late")   # a complaint
-_PLAIN = r"(?: (?!(?:" + _TURNS + r")\b)[^\s,;:]+)"
+# whole. After "thanks for" comes "everything", a day, or the/your/that/this and up to five plain
+# words: letters only, and none a word that may turn the thanks into something else. Any other mail
+# is read as it was before.
+_TURNS = ("and|but|so|if|when|can|could|would|will|please|let|let's|lets|love|like|want|need|happy|keen|"
+          "send|give|considering|advance|next|tomorrow|schedule|scheduling|set|setting|arrange|arranging|"
+          "book|booking|find|finding"                                                    # a request
+          "|yes|yep|sure|ok|okay|perfect|great|good|fine|works?|take|either|any|both|none|neither|first|"
+          "second|third|last(?! (?:week|month|night|year))|latter|former|earliest|latest|one|option|"
+          "slot"                                                                         # an answer to an offer
+          "|no|not|nothing|never|wasting|wasted|missing|missed|ignoring|ignored|late|broken|useless|wrong|"
+          "bad|poor|rude|spam|runaround"                                                 # a complaint
+          "|i|i'm|i'll|i'd|i've|we|we're|we'll|it|it's|is|are|was|were|am|me|my")        # a new clause
+_PLAIN = r"(?: (?!(?:" + _TURNS + r")\b)[a-z']+)"
 _COURTESY = _rx(
-    r"^(?:(?:many |much )?(?:thanks|thank you|thx)(?: (?:so|very) much| a lot| again)*(?: for" + _PLAIN + r"{1,6})?"
+    r"^(?:(?:many |much )?(?:thanks|thank you|thx)(?: (?:so|very) much| a lot| again)*"
+    r"(?: for (?:everything|today|yesterday|(?:all )?(?:the|your|that|this)" + _PLAIN + r"{0,5}))?"
     r"|(?:i |we )?(?:really |much |greatly )?appreciated?(?: it| that)?"
     r"|(?:it was )?(?:great|good|nice|lovely) (?:to meet|meeting|to see|seeing|talking to|chatting with) "
     r"(?:you|you all|you both|everyone|the team)(?: (?:yesterday|today|earlier|again|last week|this week))?"
@@ -296,7 +301,7 @@ _COURTESY = _rx(
     r"(?:day|week|weekend|evening|night|one|holiday|trip)"
     r"|(?:talk|speak|chat) (?:to you )?soon|no need to (?:reply|respond)|no reply needed"
     r"|cheers|best|regards|best regards|kind regards|take care)$")
-_GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|hi|hello|hey)(?: (?:there|all|team|everyone|[A-Z][A-Za-z'-]*)){0,2}$")
+_GREETING = _rx(r"^(?:hi|hello|hey|dear)(?: (?:there|all|team|everyone|shane|doris))?$")
 
 
 def _stub_fields(msg):
