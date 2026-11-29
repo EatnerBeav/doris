@@ -206,7 +206,8 @@ class Demo(Isolated):
     def test_the_demo_ends_with_the_owners_story_from_her_receipts(self):
         code, out = run_cli(["demo"])
         self.assertEqual(code, 0, out)
-        story_lines = out.partition("What Doris did for Shane")[2]        # her worker's own lines go to the terminal
+        # Her worker's own lines go to the terminal; the story wraps at its width, so compare it unwrapped.
+        story_lines = " ".join(out.partition("What Doris did for Shane")[2].split())
         self.assertIn("15 emails came in: 13 handled by her", story_lines)
         self.assertIn("2 held for Shane", story_lines)
         self.assertIn("0 human approvals", story_lines)
@@ -261,8 +262,9 @@ class Demo(Isolated):
         code, out = run_cli(["demo"])
         stopper.join()
         self.assertEqual(code, supervisor.EXIT_HALTED, out)           # the story never changes the exit code
-        self.assertIn("up to the stop, from her receipts.", out)
-        self.assertIn("Nothing more goes out until %s." % paths.command("resume"), out)
+        said = " ".join(out.split())        # the story wraps at the terminal's width, and where depends on the clock
+        self.assertIn("up to the stop, from her receipts.", said)
+        self.assertIn("Nothing more goes out until %s." % paths.command("resume"), said)
         (halted_run,) = self.runs()
         self.assertEqual(run_cli(["resume"])[0], 0)
         code, out = run_cli(["demo"])
