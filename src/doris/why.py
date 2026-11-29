@@ -24,7 +24,7 @@ RULE_WORDS = frozenset({
     # the follow-up: why a nudge does not go, why it waits, why a booking needs no more checks
     "nudge", "offer_closed", "expired", "thread_held", "opted_out", "they_wrote", "already_nudged",
     "no_time_left", "gate_blocked", "send_unconfirmed", "internal_error", "model_down", "calendar_down",
-    "not_sent", "started", "cancelled", "gone",
+    "not_sent", "started", "cancelled", "cancel_unfinished", "gone",
 })
 _ID = re.compile(r"^(?:[GBTSNHQDLZ][0-9]{1,2}|T[0-9]{1,2}[a-z]?)$")
 
@@ -54,6 +54,10 @@ CODES = {
     "policy.no_thanks_close": "A plain no: offer closed, no reply.",
     "policy.cancel_own": "Cancel of her own booking on this thread: remove it, confirm, reply.",
     "policy.move_cancel_offer": "Move: cancel her booking, confirm the removal, offer fresh times.",
+    "policy.move_book_first": ("Move to one clear time, parser and model agree, and it is available: book it, "
+                               "then remove her old booking, one reply."),
+    "policy.move_conflict": ("Move: the time they wrote is not bookable or not available ({rule}): cancel her "
+                             "booking, confirm the removal, offer other times."),
     "policy.collision_reoffer": "Another event landed during the booking: her event removed, offer fresh times.",
     "policy.file_fyi": "Newsletter, notification or FYI: file, no reply.",
     "policy.file_injection": "Only instructions or a lure, no real request: file, no reply.",
@@ -64,6 +68,8 @@ CODES = {
     "policy.resume_hold": "Read again after a restart: it was already held for the owner, so the hold stands and its notice goes out once.",
     "policy.resume_sent": "Read again after a restart: her {template} reply is already in Sent, so nothing more is sent.",
     "policy.resume_booking": "Read again after a restart: its booking is already written down, so she looks it up by its ID and never books it again.",
+    "policy.resume_move": ("Read again after a restart: its move is already written down, so she looks the new "
+                           "booking up by its ID, never books it again, and finishes the move."),
     # --- the follow-up: a dated entry in her ledger (the law: "file the follow-up") --------------
     "followup.nudge_filed": ("Follow-up filed in her ledger: one nudge at {when} if the offer is still unanswered "
                              "then. The offer expires at {expires}."),
@@ -91,7 +97,8 @@ CODES = {
     "gate.g12_ledger": "Blocked by G12: booking ID not in the ledger first, or the thread has another live booking.",
     "gate.g13_ics": "Blocked by G13: the .ics carries a field outside the fixed list.",
     "gate.g14_not_hers": "Blocked by G14: that booking is not hers for this sender on this thread.",
-    "gate.g15_readback": "Blocked by G15: no clean read-back for this booking yet.",
+    "gate.g15_readback": ("Blocked by G15: no clean read-back for this booking yet, or the booking a move "
+                          "leaves is not off the calendar."),
     "gate.g16_opened": "Blocked by G16: something was opened, or the recipient or host is not allowed.",
     "gate.g17_sensitive": "Blocked by G17: sensitive content in the message or the outgoing text.",
     "gate.check_failed_to_run": "Blocked: check {check} could not run, so it fails closed.",
@@ -148,7 +155,7 @@ FOLLOW_UP_WORDS = {
     "already_nudged": "the thread had its one nudge", "no_time_left": "no offered time still available",
     "gate_blocked": "a safety check stopped the nudge", "send_unconfirmed": "nudge not confirmed in Sent",
     "internal_error": "an error, see the error line", "started": "meeting started", "cancelled": "booking cancelled",
-    "gone": "booking gone from the calendar",
+    "cancel_unfinished": "her cancel did not finish", "gone": "booking gone from the calendar",
     "model_down": "the model is not available", "calendar_down": "the calendar did not answer",
     "not_sent": "the mail server did not take it",
 }

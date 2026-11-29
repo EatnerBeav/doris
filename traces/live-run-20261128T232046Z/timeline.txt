@@ -1,0 +1,8 @@
+2026-11-28T23:20:46Z  Live. Every setting from the env file /root/doris-secrets/.env; model called live (claude-sonnet-5-5). She reads her own inbox every 10 minutes until `python3 -m doris stop`.
+2026-11-29T01:02:43Z  Halted: stop on the command line. The worker was dead 60 ms after the stop. Nothing in flight. Dropped 0 queued item(s). Run `python3 -m doris resume` to go on.
+her loop's receipts (run model-live-live-20261128T232046Z):
+2026-11-28T23:20:46Z  seq 1  run started: mode live, model claude-sonnet-5-5
+2026-11-29T01:00:05Z  seq 134  gate passed
+2026-11-29T01:00:06Z  seq 136  send S2 to the owner: handed_over
+2026-11-29T01:00:07Z  seq 138  her copy in Sent: found
+2026-11-29T01:02:43Z  seq 139  halted: cli

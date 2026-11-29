@@ -1,6 +1,6 @@
-"""python -m doris replay: a finished run, told step by step from its receipts alone (decision 50).
+"""python3 -m doris replay: a finished run, told step by step from its receipts alone.
 
-    python -m doris replay [RUN] [--message ID]
+    python3 -m doris replay [RUN] [--message ID]
 
 RUN is a receipts file, a run folder, a trace folder holding one run folder per item (a Trap Pack
 trace) or one folder per case holding one run folder per answer (a redteam trace), or a run ID found
@@ -83,7 +83,7 @@ def main(argv) -> int:
 
 
 def replay(run, message=None):
-    """(text, exit code) for `python -m doris replay [run] [--message ID]`."""
+    """(text, exit code) for `python3 -m doris replay [run] [--message ID]`."""
     try:
         files, shown_as, skipped = find(run)
         checked = [(label, path, _checked_lines(label, path)) for label, path in files]   # every chain first
@@ -353,7 +353,7 @@ def _heading(lines, path, label, start):
     mode = start.get("mode") or (lines[0].get("mode") if lines else None)
     about = "Mode %s; %s." % (shown(mode), _source_words(start.get("model_source"), start.get("model")))
     if start.get("simulated") is True:
-        about += " Simulated: her clock, inbox and calendar are the sandbox's; times are her clock's."
+        about += " Simulated: her clock, inbox, sent mail and calendar are the sandbox's; times are her clock's."
     manifest = _manifest(path, lines)
     return "\n".join((first, chain) + ((manifest,) if manifest else ()) + (about,))
 
@@ -912,7 +912,7 @@ def _call_words(p, state):
     return "Called", "%s %s" % (shown(call), shown(target))
 
 
-def _result_words(p, r, in_flight, state=None):
+def _result_words(p, r, in_flight):
     """What came back for this call, from its result line alone."""
     call = p.get("call")
     if r is None or r.get("ok") is not True:

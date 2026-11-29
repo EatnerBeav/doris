@@ -31,7 +31,8 @@ PRIYA_KEY = "20261201.0802.priya.quick-call@northwind.example"
 MARCUS = tr.MARCUS
 MARCUS_KEY = tr.MARCUS_KEY
 DANA = "dana@harborlight.example"
-NEXT_WEEK = b"Any chance we can talk next week? I'm on Eastern time."
+# One day, so her offer is three times on that morning (a named week gets a time on each of its days).
+MONDAY_DEC_7 = b"Any chance we can talk on Monday, December 7? I'm on Eastern time."
 THIS_WEEK = b"Any chance we can talk later this week? I'm on Eastern time."
 DUE = "2026-12-03T16:10:00Z"            # two business days after her offer of Tue Dec 1, 8:10 AM Pacific
 REMOVED = "you removed this booking from your calendar; I haven't told them"
@@ -761,17 +762,40 @@ class HerOwnCancelPartWay(Base):
         self.assertEqual((self.booking_state(), s3.held, s4.held, s4.errors), ("cancelling", 0, 0, 0))
 
 
+    def test_her_delete_refused_twice_closes_the_follow_up_as_a_cancel_that_did_not_finish(self):
+        """The re-check of PR #42, its one low note: her ledger says cancelling and her event is
+        still on the calendar, so the booking's follow-up never closes as "booking cancelled"."""
+        self.priya_writes(self.CANCEL)
+        with mock.patch.object(sandbox_mod.SandboxCalendar, "delete", side_effect=CalendarError("down")):
+            s2 = self.run_once()
+        self.assertEqual(self.closing(s2, "priya.asks"), ["hold:calendar_down"])
+        self.assertEqual((self.booking_state(), self.events()), ("cancelling", [self.event]))
+        (close,) = self.lines(s2, "decided", step="follow_up", action="close_follow_up")
+        self.assertEqual(close["payload"]["rule"], "cancel_unfinished")
+        self.assertEqual(close["why"], {"code": "followup.booking_closed", "text": (
+            "Follow-up closed (cancel_unfinished): this booking needs no more checks.")})
+        (said,) = [l for l in self.said if "Follow-ups:" in l]
+        self.assertIn("Follow-ups: 1 closed (her cancel did not finish: 1). Still open: none.", said)
+        self.assertEqual([(f["state"], f["outcome"]) for f in self.followups()], [("done", "cancel_unfinished")])
+
+    def test_a_cancel_that_finished_still_closes_the_follow_up_as_cancelled(self):
+        self.priya_writes(self.CANCEL)
+        s2 = self.run_once()
+        (close,) = self.lines(s2, "decided", step="follow_up", action="close_follow_up")
+        self.assertEqual(close["payload"]["rule"], "cancelled")
+
+
 # ---------------------------------------------------------------------------------------------
 # The nudge (T9)
 # ---------------------------------------------------------------------------------------------
 class NudgeSetup(Base):
-    """Marcus asks for next week and gets an offer (T2) of three times in a first run; nobody answers."""
+    """Marcus asks for Monday Dec 7 and gets an offer (T2) of three times in a first run; nobody answers."""
     names = ("02-marcus-request.eml",)
     SLOTS = ("2026-12-07T17:00:00Z", "2026-12-07T17:30:00Z", "2026-12-07T18:00:00Z")   # Mon Dec 7, 9:00 to 10:30 AM Pacific
 
     def setUp(self):
         Base.setUp(self)
-        tr.edit(self.root, "02-marcus-request.eml", lambda raw: raw.replace(THIS_WEEK, NEXT_WEEK))
+        tr.edit(self.root, "02-marcus-request.eml", lambda raw: raw.replace(THIS_WEEK, MONDAY_DEC_7))
         self.first = self.run_once()
         self.assertEqual(self.templates_sent(MARCUS), ["T2"])
 
@@ -827,6 +851,13 @@ class Nudge(NudgeSetup):
         self.assertEqual((send["payload"]["to"], send["payload"]["bcc"]), ("sender", "owner"))
         (done,) = self.lines(s, "decided", action="close_follow_up")
         self.assertEqual(done["why"]["code"], "followup.nudge_done")
+
+    def test_its_plan_line_carries_the_name_she_kept_for_the_sender(self):
+        # the demo's last screen names who was nudged from her receipts alone (story.py): the name as
+        # her ledger kept it when the offer went out, already made safe for a notice
+        s = self.run_at(DUE)
+        (plan,) = self.lines(s, "decided", action="nudge")
+        self.assertEqual(plan["payload"]["from_name"], "Marcus Lee")
 
     def test_her_ledger_marks_the_offer_nudged_and_it_is_not_a_new_offer(self):
         before = self.offer()
@@ -1267,7 +1298,7 @@ class NudgeAndTheirAnswer(Base):
 
     def setUp(self):
         Base.setUp(self)
-        tr.edit(self.root, "02-marcus-request.eml", lambda raw: raw.replace(THIS_WEEK, NEXT_WEEK))
+        tr.edit(self.root, "02-marcus-request.eml", lambda raw: raw.replace(THIS_WEEK, MONDAY_DEC_7))
         self.run_once()
         (_, self.t2) = self.sent(MARCUS)[0]
 

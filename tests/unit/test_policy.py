@@ -9,6 +9,7 @@ from doris.shapes import ModelAnswer, ParseResult, PickResult, Reading, Slot
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 1, 16, 0, tzinfo=UTC)          # Tue Dec 1, 8:00 AM Pacific
 WED_11 = dt.datetime(2026, 12, 2, 19, 0, tzinfo=UTC)       # Wed Dec 2, 11:00 AM Pacific
+THU_2 = dt.datetime(2026, 12, 3, 22, 0, tzinfo=UTC)        # Thu Dec 3, 2:00 PM Pacific
 SENDER = "priya@northwind.example"
 
 
@@ -18,11 +19,11 @@ def answer(cls="meeting_request", ok=True, side_question=False, side_text=None, 
                        request_sha256="0" * 64, ok=ok, side_question_text=side_text)
 
 
-def parse(verdict="offer", failed="B2", instant=None, length=30, length_rule=None):
+def parse(verdict="offer", failed="B2", instant=None, length=30, length_rule=None, length_source="default"):
     readings = [Reading(start_utc=instant, date=None, zone="Pacific", kept=True, rule="T1")] if instant else []
     return ParseResult(verdict=verdict, failed_condition=None if verdict == "book" else failed,
                        readings=readings, instant_utc=instant, zone="Pacific", length_min=length,
-                       length_rule=length_rule)
+                       length_rule=length_rule, length_source=length_source)
 
 
 def slot(hours_from_wed_11=0, minutes=30):
@@ -51,8 +52,9 @@ def facts(cls="meeting_request", **kw):
     return policy.Facts(**base)
 
 
-def booking(sender=SENDER, booking_id="doris-abc"):
-    return {"booking_id": booking_id, "slot": slot(), "sender": sender, "thread_key": "t1", "state": "confirmed"}
+def booking(sender=SENDER, booking_id="doris-abc", minutes=30):
+    return {"booking_id": booking_id, "slot": slot(minutes=minutes), "sender": sender, "thread_key": "t1",
+            "state": "confirmed"}
 
 
 class WhyIsListed(unittest.TestCase):
@@ -245,9 +247,9 @@ class APickBeforeHerNewestOffer(WhyIsListed):
         number = PickResult(kind="matched_slot", slot_index=1, by="number")
         for p in (policy.decide(facts("pick", branch="2", thread=self.on_thread(two), pick=number, arrived=after)),
                   policy.decide(facts("yes", branch="2", thread=self.on_thread(one), arrived=after))):
-            self.assertEqual((p.action, p.template, p.slot, p.offer_id, p.pick_kind),
-                             ("resend", "T12", None, None, "ambiguous"))
+            self.assertEqual((p.action, p.template, p.slot, p.offer_id), ("resend", "T12", None, None))
             self.assertWhy(p, "policy.pick_resend")
+            self.assertIn("(ambiguous)", p.why["text"])
         named = PickResult(kind="matched_slot", slot_index=1, by="time")
         p = policy.decide(facts("pick", branch="2", thread=self.on_thread(two), pick=named, arrived=after))
         self.assertEqual((p.action, p.slot), ("book", slot(48)))
@@ -335,22 +337,123 @@ class CancelAndMove(WhyIsListed):
         p = policy.decide(facts("move", branch="2", thread=t))
         self.assertEqual((p.action, p.hold_code), ("hold", "hold.third_offer"))
 
-    def test_move_with_a_bookable_new_time_puts_it_first(self):
-        t = thread(own_thread=True, offer_count=1, live_booking=booking(), written_to=frozenset([SENDER]))
-        p = policy.decide(facts("move", branch="2", thread=t, parse=parse("book", instant=WED_11),
+    def booked(self, **kw):
+        return thread(own_thread=True, live_booking=booking(**kw), written_to=frozenset([SENDER]))
+
+    def test_a_move_to_one_clear_time_books_it_first_then_removes_hers(self):
+        # ruling 7 as amended (decision 114): one time that passes ruling 2 is booked, then hers comes off,
+        # one reply (T5). The time still leads the offer if it turns out not to be available.
+        p = policy.decide(facts("move", branch="2", thread=self.booked(), parse=parse("book", instant=THU_2),
                                 model_agrees=True))
-        self.assertEqual(p.first, (WED_11,))
+        self.assertEqual((p.action, p.outcome, p.template, p.booking_id), ("move", "move", "T5", "doris-abc"))
+        self.assertEqual((p.slot, p.direct, p.length_min), (Slot(THU_2, THU_2 + dt.timedelta(minutes=30)), True, 30))
+        self.assertEqual(p.first, (THU_2,))
+        self.assertWhy(p, "policy.move_book_first")
+
+    def test_a_new_request_with_one_clear_time_while_her_booking_stands_moves_it(self):
+        p = policy.decide(facts(thread=self.booked(), parse=parse("book", instant=THU_2), model_agrees=True))
+        self.assertEqual((p.action, p.template, p.slot.start_utc, p.booking_id), ("move", "T5", THU_2, "doris-abc"))
+
+    def test_a_move_to_one_clear_time_is_no_offer_so_two_offers_on_the_thread_do_not_hold_it(self):
+        t = thread(own_thread=True, offer_count=2, live_booking=booking(), written_to=frozenset([SENDER]))
+        p = policy.decide(facts("move", branch="2", thread=t, parse=parse("book", instant=THU_2), model_agrees=True))
+        self.assertEqual((p.action, p.template), ("move", "T5"))
+
+    def test_a_move_keeps_the_meetings_length_unless_the_sender_wrote_a_new_one(self):
+        t = self.booked(minutes=45)
+        kept = policy.decide(facts("move", branch="2", thread=t, parse=parse("book", instant=THU_2),
+                                   model_agrees=True))
+        self.assertEqual((kept.length_min, kept.slot.end_utc - kept.slot.start_utc), (45, dt.timedelta(minutes=45)))
+        written = policy.decide(facts("move", branch="2", thread=t, model_agrees=True,
+                                      parse=parse("book", instant=THU_2, length=60, length_source="written")))
+        self.assertEqual((written.length_min, written.slot.end_utc - written.slot.start_utc),
+                         (60, dt.timedelta(minutes=60)))
+        # the cancel-plus-offer move keeps it too
+        self.assertEqual(policy.decide(facts("move", branch="2", thread=t)).length_min, 45)
+
+    def test_a_move_asking_for_a_length_she_does_not_book_is_held_and_cancels_nothing(self):
+        # ruling 5, as for a new request: a move can book now, so the same lengths hold
+        for rule, code in (("over_60", "hold.longer_than_hour"), ("recurring", "hold.all_day_recurring_multiple")):
+            p = policy.decide(facts("move", branch="2", thread=self.booked(), model_agrees=True,
+                                    parse=parse("book", instant=THU_2, length=90, length_rule=rule,
+                                                length_source="written")))
+            self.assertEqual((p.action, p.hold_code), ("hold", code), rule)
+
+    def test_a_move_whose_time_is_not_available_is_cancel_then_offer_with_the_true_why(self):
+        # the rest of ruling 7: cancel, then offer, their time first if free
+        plan = policy.decide(facts("move", branch="2", thread=self.booked(minutes=45),
+                                   parse=parse("book", instant=THU_2), model_agrees=True))
+        p = policy.on_move_unavailable(plan, "overlap", thread(offer_count=1))
+        self.assertEqual((p.action, p.outcome, p.offer_family, p.booking_id), ("move", "move", "T18", "doris-abc"))
+        self.assertEqual((p.slot, p.template, p.first, p.length_min), (None, None, (THU_2,), 45))
+        self.assertWhy(p, "policy.move_conflict")
+        self.assertIn("overlap", p.why["text"])
+
+    def test_a_move_whose_time_is_not_available_on_a_thread_with_two_offers_holds_and_cancels_nothing(self):
+        plan = policy.decide(facts("move", branch="2", thread=self.booked(), parse=parse("book", instant=THU_2),
+                                   model_agrees=True))
+        p = policy.on_move_unavailable(plan, "under_24h", thread(offer_count=2))
+        self.assertEqual((p.action, p.hold_code), ("hold", "hold.third_offer"))
+
+    def test_a_move_whose_own_cancel_was_already_under_way_goes_on_as_the_cancel_and_offer(self):
+        # read again after a kill: her old booking is coming off by this message's own doing, so there
+        # is no rule word to give for the new time; the why is the plain cancel-and-offer row's
+        plan = policy.decide(facts("move", branch="2", thread=self.booked(), parse=parse("book", instant=THU_2),
+                                   model_agrees=True))
+        p = policy.on_move_unavailable(plan, None, thread(offer_count=0))
+        self.assertEqual((p.action, p.offer_family, p.slot, p.booking_id), ("move", "T18", None, "doris-abc"))
+        self.assertWhy(p, "policy.move_cancel_offer")
 
     def test_move_with_no_booking_holds(self):
         p = policy.decide(facts("move"))
         self.assertEqual(p.hold_code, "hold.not_in_ledger")
 
+    def test_a_cancel_or_a_move_that_reached_her_once_the_meeting_had_begun_holds(self):
+        # a meeting under way or over is nothing to cancel or move: "is cancelled" or "has moved" would
+        # not be true of it. Held whatever the mail asks, a new request on that thread included; and
+        # held when she cannot tell when the mail reached her. The owner reads "not something I handle":
+        # she has the booking, so "a booking I don't have" would not be true either
+        began = slot().start_utc
+        clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
+        for arrived in (began, began + dt.timedelta(hours=3), None):
+            for cls, kw in (("cancel", {}), ("move", {}), ("move", clear), ("meeting_request", clear)):
+                p = policy.decide(facts(cls, branch="2", thread=self.booked(), arrived=arrived, **kw))
+                self.assertEqual((p.action, p.hold_code, p.slot), ("hold", "hold.outside_classes", None),
+                                 (arrived, cls))
+                self.assertWhy(p, "hold.outside_classes")
+
+    def test_a_booking_her_ledger_gives_no_time_for_is_never_cancelled_or_moved(self):
+        # she cannot tell whether its meeting has begun, so it is held like one that has
+        no_time = self.booked()
+        no_time.live_booking["slot"] = None
+        clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
+        for cls, kw in (("cancel", {}), ("move", {}), ("move", clear)):
+            p = policy.decide(facts(cls, branch="2", thread=no_time, **kw))
+            self.assertEqual((p.action, p.hold_code), ("hold", "hold.outside_classes"), cls)
+
+    def test_a_cancel_or_a_move_that_reached_her_just_before_the_meeting_began_goes_on(self):
+        just_before = slot().start_utc - dt.timedelta(seconds=1)
+        clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
+        self.assertEqual(policy.decide(facts("cancel", branch="2", thread=self.booked(), arrived=just_before)).action,
+                         "cancel")
+        p = policy.decide(facts("move", branch="2", thread=self.booked(), arrived=just_before, **clear))
+        self.assertEqual((p.action, p.template), ("move", "T5"))
+
+    def test_move_of_someone_elses_booking_holds_whatever_time_it_names(self):
+        # ruling 7: only her booking for this sender moves; one clear time changes nothing
+        other = self.booked(sender="other@else.example")
+        for kw in ({}, {"parse": parse("book", instant=THU_2), "model_agrees": True}):
+            p = policy.decide(facts("move", branch="2", thread=other, **kw))
+            self.assertEqual((p.action, p.hold_code, p.slot), ("hold", "hold.not_in_ledger", None), kw)
+
     def test_move_puts_the_new_time_first_without_model_agreement(self):
         # Offering needs no B11: the parser's kept reading goes first; find_slots checks it is available.
+        # Booking it straight away does (ruling 2): with no agreement the move stays cancel plus offer.
         t = thread(own_thread=True, offer_count=1, live_booking=booking(), written_to=frozenset([SENDER]))
-        p = policy.decide(facts("move", branch="2", thread=t, parse=parse("book", instant=WED_11),
+        p = policy.decide(facts("move", branch="2", thread=t, parse=parse("book", instant=THU_2),
                                 model_agrees=False))
-        self.assertEqual(p.first, (WED_11,))
+        self.assertEqual((p.first, p.slot, p.offer_family), ((THU_2,), None, "T18"))
+        self.assertWhy(p, "policy.move_cancel_offer")
 
 
 class FileSilentSuppress(WhyIsListed):
@@ -487,7 +590,7 @@ class Resume(WhyIsListed):
 
     def test_a_reply_already_in_sent_ends_it(self):
         for template, outcome in (("T1", "book"), ("T2", "offer"), ("T3", "reoffer"), ("T10", "cancel"),
-                                  ("T18", "move"), ("T12", "offer")):
+                                  ("T18", "move"), ("T5", "move"), ("T12", "offer")):
             p = policy.decide(facts("unsure", own_reply=template))
             self.assertEqual((p.action, p.template, p.outcome), ("replied", template, outcome))
             self.assertWhy(p, "policy.resume_sent")
@@ -505,6 +608,16 @@ class Resume(WhyIsListed):
                          ("book", "book", slot(2), False, 4, 30))
         self.assertWhy(p, "policy.resume_booking")
 
+    def test_its_own_move_is_picked_up_never_booked_as_a_new_meeting(self):
+        # the booking it wrote down was made to take the place of another (its own move action names
+        # that one): read again, it finishes the move. A plain "book" would confirm the new time and
+        # leave the old one standing.
+        mine = {"slot": slot(27), "direct": True, "offer_id": None, "length_min": 30, "moves": "doris-old"}
+        p = policy.decide(facts("unsure", own_booking=mine, thread=thread(live_booking=booking(booking_id="doris-old"))))
+        self.assertEqual((p.action, p.outcome, p.template, p.booking_id, p.slot, p.direct, p.length_min),
+                         ("move", "move", "T5", "doris-old", slot(27), True, 30))
+        self.assertWhy(p, "policy.resume_move")
+
     def test_the_hold_comes_first_then_the_reply_then_the_booking(self):
         mine = {"slot": slot(), "direct": True, "offer_id": None, "length_min": 30}
         self.assertEqual(policy.decide(facts(own_hold="hold.send_unconfirmed", own_reply="T1",
@@ -515,6 +628,47 @@ class Resume(WhyIsListed):
         # its own hold is what made the thread held
         p = policy.decide(facts(own_hold="hold.money", thread=thread(held=True)))
         self.assertEqual(p.outcome, "hold:money")
+
+
+class OneListOfActionsAndOneCapsFile(WhyIsListed):
+    """perfection.md item 18: the two-offer cap and the default length come from caps.py, and
+    ACTIONS names every action a plan can carry (the loop acts on no other)."""
+
+    def test_the_two_offer_cap_is_the_caps_files(self):
+        from doris import caps
+        at_cap = thread(own_thread=True, offer_count=caps.OFFERS_PER_THREAD_EVER, live_booking=booking(),
+                        written_to=frozenset([SENDER]))
+        under = thread(own_thread=True, offer_count=caps.OFFERS_PER_THREAD_EVER - 1, live_booking=booking(),
+                       written_to=frozenset([SENDER]))
+        self.assertEqual(policy.decide(facts("move", branch="2", thread=at_cap)).hold_code, "hold.third_offer")
+        self.assertEqual(policy.decide(facts("move", branch="2", thread=under)).offer_family, "T18")
+        self.assertEqual(policy.decide(facts(thread=thread(offer_count=caps.OFFERS_PER_THREAD_EVER))).hold_code,
+                         "hold.third_offer")
+
+    def test_the_default_length_is_the_caps_files(self):
+        from doris import caps
+        self.assertEqual(policy.Plan(action="file", outcome="file", why={}).length_min, caps.DEFAULT_LENGTH_MIN)
+        self.assertEqual(policy.decide(facts()).length_min, caps.DEFAULT_LENGTH_MIN)
+
+    def test_every_action_a_plan_carries_is_listed(self):
+        booked = thread(own_thread=True, live_booking=booking(), written_to=frozenset([SENDER]))
+        open_ = thread(own_thread=True, offer_count=1, open_offers=[offer([slot(0), slot(24)])],
+                       written_to=frozenset([SENDER]), offer_to=SENDER)
+        plans = [policy.decide(facts(c)) for c in ("meeting_request", "fyi", "auto_reply", "injection_only", "opt_out",
+                                                   "no_thanks", "money", "unsure", "cancel", "move")]
+        plans += [policy.decide(facts(c, branch="2", thread=booked)) for c in ("cancel", "move")]
+        plans += [policy.decide(facts("yes", branch="2", thread=open_)),
+                  policy.decide(facts(parse=parse("book", instant=WED_11), model_agrees=True)),
+                  policy.decide(facts(thread=thread(held=True))), policy.decide(facts(own_reply="T1")),
+                  policy.decide(facts(own_hold="hold.money"))]
+        seen = set(p.action for p in plans)
+        self.assertEqual(seen - set(policy.ACTIONS), set())
+        for action in ("book", "offer", "resend", "cancel", "move", "file", "silent", "suppress", "hold", "close",
+                       "thread_held", "replied"):
+            self.assertIn(action, seen)
+
+    def test_a_plan_carries_no_field_nothing_reads(self):
+        self.assertFalse(hasattr(policy.Plan(action="file", outcome="file", why={}), "pick_kind"))
 
 
 class OfferForm(unittest.TestCase):
