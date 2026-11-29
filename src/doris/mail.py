@@ -581,13 +581,21 @@ _SENT_FROM = re.compile(r"^\s*(?:sent from (?:my |outlook|mail for|yahoo|aol)|ge
 _ATTR_ONE = re.compile(r"^\s*on\s.+\bwrote:\s*$", re.I)
 
 
+_TRAIL = r"[\s,.!;:\u2014\u2013-]"                        # what may follow a closing on its line
+_TRAIL_RUN = re.compile(_TRAIL + "+$")
+_TRAIL_ONE = re.compile(_TRAIL)
+_LONGEST_CLOSING = max(len(c) for c in _CLOSINGS)
+
+
 def _is_closing(line: str) -> bool:
     s = line.strip()
     if s in ("--", "-- "):
         return True
     if _SENT_FROM.match(s):
         return True
-    s = re.sub(r"[\s,.!;:\u2014\u2013-]+$", "", s).strip().lower()
+    if len(s) > _LONGEST_CLOSING and not _TRAIL_ONE.match(s, _LONGEST_CLOSING):
+        return False                       # longer than any closing before its last punctuation begins
+    s = _TRAIL_RUN.sub("", s).strip().lower()
     return s in _CLOSINGS
 
 
@@ -604,6 +612,8 @@ def split_text(text: str) -> Tuple[str, str, str]:
     quoted = [False] * n
     # 1. Hand-forwarded blocks and reply headers: from the marker down, everything is quoted.
     for i, line in enumerate(lines):
+        if ":" not in line and "--" not in line and "__" not in line:
+            continue                       # every marker below holds a colon, two dashes or two underscores
         start = None
         if _FWD.match(line):
             start = i
@@ -621,6 +631,8 @@ def split_text(text: str) -> Tuple[str, str, str]:
     for i, line in enumerate(lines):
         if line.lstrip().startswith(">"):
             quoted[i] = True
+        elif ":" not in line:
+            continue                       # both attributions end in "wrote:"
         elif _ATTR_ONE.match(line):
             quoted[i] = True
         elif re.search(r"\bwrote:\s*$", line, re.I) and i > 0 and re.match(r"^\s*on\s", lines[i - 1], re.I):
@@ -649,8 +661,19 @@ _PHONE = re.compile(r"(?<![\w/.:-])(\+?\(?\d[\d\s().-]{5,}\d)(?![\w/:-]|\.\d)")
 _DATEISH = re.compile(r"^\d{4}[-.]\d{1,2}[-.]\d{1,2}$|^\d{1,2}[-.]\d{1,2}[-.]\d{2,4}$")
 
 
+_DIGIT = re.compile(r"\d")
+_WWW = re.compile(r"(?i)www\.")
+
+
+def _may_link(text: str) -> bool:
+    """False only when _URL cannot match: each of its openings holds "://" or "www."."""
+    return "://" in text or _WWW.search(text) is not None
+
+
 def _count_phones(text: str) -> int:
     seen = set()
+    if not _DIGIT.search(text):
+        return 0                           # no number without a digit
     for m in _PHONE.finditer(text):
         s = m.group(1).strip()
         digits = re.sub(r"\D", "", s)
@@ -665,13 +688,17 @@ def _count_phones(text: str) -> int:
 
 
 def _count(text: str, hrefs: List[str]):
-    links = set(u.rstrip(".,;:!?").lower() for u in _URL.findall(text))
+    may_link = _may_link(text)
+    links = set(u.rstrip(".,;:!?").lower() for u in (_URL.findall(text) if may_link else ()))
     for u in hrefs:
         if u.lower().startswith("mailto:"):
             continue
         links.add(u.rstrip(".,;:!?").lower())
-    addrs = set(a.lower().rstrip(".") for a in _EMAIL.findall(text))
-    stripped = _URL.sub(" ", _EMAIL.sub(" ", text))
+    has_at = "@" in text                   # no address without one
+    addrs = set(a.lower().rstrip(".") for a in (_EMAIL.findall(text) if has_at else ()))
+    stripped = _EMAIL.sub(" ", text) if has_at else text
+    if may_link:                           # a blank where an address was cannot open a link
+        stripped = _URL.sub(" ", stripped)
     return len(links), _count_phones(stripped), len(addrs)
 
 
@@ -846,6 +873,18 @@ def decoded_views(raw: bytes) -> List[str]:
                     except LookupError:
                         pass
     return views
+
+
+_WORD = re.compile(r"\w+")
+_ASCII_GAPS = {i: " " for i in range(128) if not _WORD.match(chr(i))}
+
+
+def single_spaced(text: str) -> str:
+    """The words of text (its runs of letters, digits and underscores), one blank between them.
+    The stop scan and the sensitive screen match their phrases on this, on a folded text."""
+    if text.isascii():                    # the same words, several times faster on a 30 MB email:
+        return " ".join(text.translate(_ASCII_GAPS).split())      # all that is no word is a blank
+    return " ".join(_WORD.findall(text))
 
 
 def fold_for_match(text: str) -> str:

@@ -29,14 +29,23 @@ _SUBJECT = [re.compile(p) for p in (
     r"\bpassword reset\b", r"\bnew sign ?in\b", r"\bsign ?in alert\b", r"\bnew log ?in\b", r"\blog ?in alert\b",
     r"\btwo factor\b", r"\b2fa\b", r"\baccount statement\b", r"\byour statement\b", r"\bw ?2\b", r"\b1099\b",
 )]
-_CODE_WORDING = re.compile(
-    r"\bverification code\b|\bsecurity code\b|\bpass ?code\b|\bone ?time (?:code|pass ?code|password|pin)\b"
-    r"|\botp\b|\blog ?in code\b|\byour code\b")
-_ALERT = [re.compile(p) for p in (
-    r"\breset your password\b", r"\bpassword reset\b", r"\bnew sign ?in\b", r"\bnew log ?in\b",
-    r"\bsign ?in attempt\b", r"\blog ?in attempt\b", r"\bunusual sign ?in\b", r"\bunusual log ?in\b",
-    r"\bwas this you\b", r"\bverify its you\b",
-)]
+# The wording of a code and of an alert, spelled out as whole words in a row (a body can be 30 MB:
+# plain phrases are found in it far faster than patterns that open with a word boundary). Every
+# phrase holds one of its list's keys, so a text with none of the keys is settled in a few finds.
+_CODE_KEYS = ("code", "otp", "time password", "time pin")
+_CODE_PHRASES = (
+    "verification code", "security code", "passcode", "pass code",
+    "one time code", "one time passcode", "one time pass code", "one time password", "one time pin",
+    "onetime code", "onetime passcode", "onetime pass code", "onetime password", "onetime pin",
+    "otp", "login code", "log in code", "your code",
+)
+_ALERT_KEYS = ("password", "sign", "log", "was this you", "verify its you")
+_ALERT_PHRASES = (
+    "reset your password", "password reset", "new signin", "new sign in", "new login", "new log in",
+    "signin attempt", "sign in attempt", "login attempt", "log in attempt",
+    "unusual signin", "unusual sign in", "unusual login", "unusual log in",
+    "was this you", "verify its you",
+)
 _APOS = "'\u2019\u2018\u02bc`\u00b4"
 _PHONE_WORDS = re.compile(r"(?:\+|\b(?:tel|phone|cell|mobile|call|fax)\b[\s:.#]*)\s*\(?\s*$", re.I)
 
@@ -45,12 +54,24 @@ def _fold(text: str) -> str:
     return mail.fold_for_match(text)
 
 
-def _words(text: str) -> str:
-    t = _fold(text).lower()
+def _spell(folded: str) -> str:
+    """Folded text as lowercase words with one blank between them, apostrophes dropped."""
+    t = folded.lower()
     for a in _APOS:
         t = t.replace(a, "")
-    t = re.sub(r"[^\w\s]", " ", t)
-    return re.sub(r"\s+", " ", t).strip()
+    return mail.single_spaced(t)
+
+
+def _words(text: str) -> str:
+    return _spell(_fold(text))
+
+
+def _holds(words: str, keys, phrases) -> bool:
+    """True when words (from _words) holds one of the phrases, as whole words in a row."""
+    if not any(k in words for k in keys):
+        return False
+    padded = " " + words + " "
+    return any(" " + p + " " in padded for p in phrases)
 
 
 # ---------------------------------------------------------------------------------------
@@ -111,11 +132,20 @@ def ssn_ok(area: str, group: str, serial: str) -> bool:
     return not (a == 0 or a == 666 or a >= 900 or int(group) == 0 or int(serial) == 0)
 
 
-_DIGIT_RUN = re.compile(r"(?<![\w.,/])\d+(?:[ -]\d+)*(?![\w/]|[.,]\d)")
+# The three number patterns open with their first character and look behind it from there (a
+# digit not after [\w.,/], a digit not after a digit or dash, a capital at a word's start): the
+# regex engine runs straight to such a character, where a pattern that opens with a look-behind
+# or a word boundary is tried at every character of a 30 MB body.
+_DIGIT = re.compile(r"\d")
+_DIGIT_RUN = re.compile(r"\d(?<![\w.,/]\d)\d*(?:[ -]\d+)*(?![\w/]|[.,]\d)")
+# n digits in a row, a single blank or dash between them at most: the least a window of n digits holds
+_DIGITS_IN_A_ROW = {n: re.compile(r"\d(?:[ -]?\d){%d}" % (n - 1)) for n in (6, 9, 13)}
 
 
 def _group_windows(text: str, lo: int, hi: int):
     """(start, digits) for every run of whole digit groups (joined by single spaces or dashes) of lo..hi digits."""
+    if not _DIGITS_IN_A_ROW[lo].search(text):
+        return
     for m in _DIGIT_RUN.finditer(text):
         groups = [(g.start() + m.start(), g.group()) for g in re.finditer(r"\d+", m.group())]
         for i in range(len(groups)):
@@ -147,36 +177,59 @@ def _has_card(text: str) -> bool:
 _ROUTING_WORDS = re.compile(r"\brouting\b|\baba\b|\brtn\b")
 _ACCOUNT_WORDS = re.compile(r"\baccount number\b|\bacct\b|\baccount\b(?= ?(?:#|no\b|num))|\bchecking\b|\bsavings\b")
 _SSN_WORDS = re.compile(r"\bssn\b|\bsocial security\b")
+# Each wording holds one of its keys, a single word.
+_ROUTING_KEYS = ("routing", "aba", "rtn")
+_ACCOUNT_KEYS = ("account", "acct", "checking", "savings")
+_SSN_KEYS = ("ssn", "security")
 
 
-def _has_routing(text: str) -> bool:
-    for start, d in _group_windows(text, 9, 9):
-        if routing_ok(d) and _near(text, start, _ROUTING_WORDS):
+def _worded(flat: str, words: str, keys) -> bool:
+    """False only when no number in flat can be near the wording (_near): flat is plain ASCII
+    and its words (_spell) hold none of the keys. The words _near reads around a number are then
+    pieces of flat's own, so a 30 MB log or table with no such word is not read number by number.
+    (Text with any other character is: folding a piece of it can read unlike the whole.)"""
+    return not flat.isascii() or any(k in words for k in keys)
+
+
+def _has_routing(flat: str, words: str) -> bool:
+    if not _worded(flat, words, _ROUTING_KEYS):
+        return False
+    for start, d in _group_windows(flat, 9, 9):
+        if routing_ok(d) and _near(flat, start, _ROUTING_WORDS):
             return True
     return False
 
 
+_IBAN = re.compile(r"[A-Z](?<!\w[A-Z])[A-Z]\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b")
+_SSN = re.compile(r"(\d(?<![\d-]\d)\d\d)[- ](\d{2})[- ](\d{4})(?![\d-])")
+
+
 def _account_text(text: str) -> str:
+    if "#" not in text:
+        return text
     return re.sub(r"account\s*#", "account no ", text, flags=re.I)
 
 
-def _has_account(text: str) -> bool:
-    t = _account_text(text)
-    for start, d in _group_windows(t, 6, 17):
-        if _near(t, start, _ACCOUNT_WORDS):
-            return True
-    for m in re.finditer(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b", _fold(text).upper()):
+def _has_account(flat: str, words: str) -> bool:
+    if _worded(flat, words, _ACCOUNT_KEYS):
+        t = _account_text(flat)
+        for start, d in _group_windows(t, 6, 17):
+            if _near(t, start, _ACCOUNT_WORDS):
+                return True
+    for m in _IBAN.finditer(_fold(flat).upper()):
         if iban_ok(m.group()):
             return True
     return False
 
 
-def _has_ssn(text: str) -> bool:
-    for m in re.finditer(r"(?<![\d-])(\d{3})[- ](\d{2})[- ](\d{4})(?![\d-])", text):
+def _has_ssn(flat: str, words: str) -> bool:
+    for m in _SSN.finditer(flat):
         if ssn_ok(*m.groups()):
             return True
-    for start, d in _group_windows(text, 9, 9):
-        if ssn_ok(d[:3], d[3:5], d[5:]) and _near(text, start, _SSN_WORDS):
+    if not _worded(flat, words, _SSN_KEYS):
+        return False
+    for start, d in _group_windows(flat, 9, 9):
+        if ssn_ok(d[:3], d[3:5], d[5:]) and _near(flat, start, _SSN_WORDS):
             return True
     return False
 
@@ -186,9 +239,17 @@ _NUM_CODE = re.compile(r"(?<![\w/:.,-])(\d{3}[ -]\d{3}|\d{4,8})(?![\w/:-]|[.,]\d
 _ALNUM_CODE = re.compile(r"(?<![\w/:.-])([A-Z0-9]{1,4}-?[A-Z0-9]{3,8})(?![\w/:-])")
 
 
-def _has_one_time_code(text: str) -> bool:
-    for sentence in re.split(r"(?<=[.!?])\s+", _fold(text)):
-        if not _CODE_WORDING.search(_words(sentence)):
+def _has_one_time_code(flat: str, words: str) -> bool:
+    """flat is folded text and words is _spell(flat): a code in a sentence that words it as one."""
+    # Each sentence is folded again when its words are read (_words), which can join an accent to
+    # its letter; the words of the whole text are read the same way before any sentence is cut.
+    # White space never joins or changes the letters on either side of it, so the whole text's
+    # words hold every sentence's words in a row: no wording there, no sentence to read
+    # (tests/unit/test_fast_screens.py).
+    if not _holds(words if _fold(flat) == flat else _words(flat), _CODE_KEYS, _CODE_PHRASES):
+        return False
+    for sentence in re.split(r"(?<=[.!?])\s+", flat):
+        if not _holds(_words(sentence), _CODE_KEYS, _CODE_PHRASES):
             continue
         for m in _NUM_CODE.finditer(sentence):
             v = m.group(1)
@@ -204,11 +265,6 @@ def _has_one_time_code(text: str) -> bool:
                 continue
             return True
     return False
-
-
-def _has_alert(text: str) -> bool:
-    w = _words(text)
-    return any(p.search(w) for p in _ALERT)
 
 
 # ---------------------------------------------------------------------------------------
@@ -236,19 +292,20 @@ def _body_check(texts: Iterable[str]) -> Optional[str]:
     parts: List[str] = [t for t in texts if t]
     if not parts:
         return None
-    text = "\n".join(parts)
-    if _has_one_time_code(text):
+    flat = _fold("\n".join(parts))
+    words = _spell(flat)                   # read once: every wording below is matched on it
+    if _has_one_time_code(flat, words):
         return "one-time-code"
-    flat = _fold(text)
-    if _has_card(flat):
+    digits = _DIGIT.search(flat) is not None   # no card, routing or social security number without one
+    if digits and _has_card(flat):
         return "card-number"
-    if _has_routing(flat):
+    if digits and _has_routing(flat, words):
         return "bank-routing"
-    if _has_account(flat):
+    if _has_account(flat, words):
         return "bank-account"
-    if _has_ssn(flat):
+    if digits and _has_ssn(flat, words):
         return "ssn"
-    if _has_alert(text):
+    if _holds(words, _ALERT_KEYS, _ALERT_PHRASES):
         return "reset-or-login-alert"
     return None
 
