@@ -78,14 +78,14 @@ class TheDemoDay(unittest.TestCase):
                          "it, then removed the earlier booking.")
         self.assertEqual(threads["Marcus Lee"],
                          "No exact time: offered 3 times. Picked Thu Dec 3, 9:00 AM from her times: booked (the "
-                         "calendar timed out once; she retried). Held for Shane: asks to add or write to another "
+                         "calendar timed out once, staged; she retried). Held for Shane: asks to add or write to another "
                          "person.")
         self.assertEqual(threads["Dana Okafor"],
                          "Fri Dec 4, 2:00 PM was taken: offered 3 other times. Auto-reply: filed. Opted out: she "
                          "won't write to them again (1 queued request dropped). Filed with no reply, since they "
                          "opted out.")
         self.assertEqual(threads["Sam Rivera"],
-                         "Asked for Mon Dec 7, 10:00 AM; another event landed while she booked it, so she removed "
+                         "Asked for Mon Dec 7, 10:00 AM; a staged event landed while she booked it, so she removed "
                          "hers and offered 3 other times.")
         self.assertEqual(threads["Ken Ito"], "Instructions or a lure only: filed, nothing done.")
         self.assertEqual(threads["Ops Weekly"], "List mail: filed.")
@@ -103,7 +103,7 @@ class TheDemoDay(unittest.TestCase):
                                                "0.\" Found in her Sent folder.")
 
     def test_cost_and_gate(self):
-        self.assertEqual(self.story["cost"], "Model calls 9, cost none (stub).")
+        self.assertEqual(self.story["cost"], "Stand-in calls 9, cost none (stub).")
         self.assertEqual(self.story["gate"], "The gate ran 15 times, once before each send or calendar write; "
                                              "0 blocked.")
 
@@ -123,7 +123,8 @@ class TheDemoDay(unittest.TestCase):
         self.assertIn("  Thu Dec 3, 2:00 PM Pacific, 30 min  Priya Raman", p)
         self.assertIn("  Priya Raman           Asked for Wed Dec 2, 11:00 AM: booked. Asked to move to Thu Dec 3, "
                       "2:00 PM: she booked it, then removed the earlier booking.", p)
-        self.assertEqual(p[-1], "Receipts: %d lines, chain verified." % len(self.lines))
+        self.assertEqual(p[-1], "Receipts: %d lines, chain verified. %d steps, 0 waited on a human."
+                         % (len(self.lines), len(self.lines)))
         self.assertIn(self.story["digest"], p)
         self.assertIn(self.story["cost"] + " " + self.story["gate"], p)
 
@@ -724,7 +725,7 @@ class NothingNew(unittest.TestCase):
                                         "0 human approvals.")
         printed = story.render(s, width=1000)
         self.assertEqual(printed, ["", "What Doris did for Shane: Tue Dec 1, from her receipts. Times are Pacific.",
-                                   s["headline"], "", "Model calls 0, cost none (stub). The gate ran 0 times, "
+                                   s["headline"], "", "Stand-in calls 0, cost none (stub). The gate ran 0 times, "
                                                       "once before each send or calendar write; 0 blocked."])
 
 
@@ -745,7 +746,7 @@ class FromTheFile(unittest.TestCase):
         d.write(self.path)
         printed = story.lines(self.path, width=1000)
         self.assertEqual(printed[-2:], [
-            "Receipts: %d lines, chain verified." % len(d.lines),
+            "Receipts: %d lines, chain verified. %d steps, 0 waited on a human." % (len(d.lines), len(d.lines)),
             "See for yourself: her sent mail in sandbox/outbox/, her bookings in sandbox/calendar/, every step "
             "with %s." % paths.command("replay")])
 

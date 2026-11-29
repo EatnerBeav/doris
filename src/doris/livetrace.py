@@ -26,7 +26,7 @@ import os
 import re
 import shutil
 
-from . import paths, receipts
+from . import counts as counts_mod, paths, receipts
 from .why import FOLLOW_UP_WORDS, gone_notice
 
 UTC = _dt.timezone.utc
@@ -119,32 +119,16 @@ def measured_cost(lines):
     return round(total, 6)
 
 
-def messages_read(lines):
-    """The emails she opened. One a short outage left unread (a `decided` line, step wait) is opened
-    again at a later pass: still one message, however many times it is read."""
-    n, waiting = 0, set()
-    for line in lines:
-        p = line.get("payload") if isinstance(line.get("payload"), dict) else {}
-        if line.get("kind") == "observed" and p.get("step") != "start":
-            if line.get("subject") in waiting:
-                waiting.discard(line.get("subject"))
-            else:
-                n += 1
-        elif line.get("kind") == "decided" and p.get("step") == "wait":
-            waiting.add(line.get("subject"))
-    return n
-
-
 def counts(lines):
     """What the run did, counted from its receipts."""
-    from .loop import count_outcomes
     calls = list(_calls(lines).values())
-    out = {"messages": messages_read(lines),
-           "model_calls": sum(1 for c in calls if c.get("call") == "model"),
-           "sends": sum(1 for c in calls if c.get("call") == "send"),
-           "errors": sum(1 for l in lines if l["kind"] == "error")}
-    out.update(count_outcomes(lines))
-    return out
+    tally = counts_mod.tally(lines)         # handled, held, approvals and model calls: one count for every screen
+    # messages: distinct ones (one delivered twice is one), and a booking found gone is one more (it is held)
+    return {"messages": tally["emails"] + tally["held_bookings"],
+            "model_calls": tally["model_calls"],
+            "sends": sum(1 for c in calls if c.get("call") == "send"),
+            "errors": sum(1 for l in lines if l["kind"] == "error"),
+            "handled": tally["handled"], "held": tally["held"], "human_approvals": tally["human_approvals"]}
 
 
 def judge_run(receipts_path, exit_code):

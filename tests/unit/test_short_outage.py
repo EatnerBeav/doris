@@ -437,7 +437,7 @@ class ReadOnce(Outage):
         s = self.run_until(lambda: self.prospect_mail())
         self.assertEqual(self.closing(s), ["skip", "book"])
         counts = livetrace.counts(self.lines(s))
-        self.assertEqual((counts["messages"], counts["handled"]), (2, 2))
+        self.assertEqual((counts["messages"], counts["handled"]), (1, 1))       # one message, one repeat of it
         self.assertEqual(len(self.prospect_mail()), 1)
 
 
