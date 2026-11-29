@@ -47,6 +47,21 @@ def ask(root, text):
     edit(root, MOVE, lambda raw: raw.replace(ASKED, text))
 
 
+def from_priya(mid, date, answers, text):
+    """A later mail from Priya on her thread, in reply to the message named. date None: no Date header."""
+    return ("From: Priya Raman <priya@northwind.example>\r\n"
+            "To: Doris <doris.htm@fastmail.com>\r\n"
+            "Subject: Re: Quick call this week?\r\n"
+            "%s"
+            "Message-ID: <%s>\r\n"
+            "In-Reply-To: %s\r\n"
+            "References: <%s> %s\r\n"
+            "MIME-Version: 1.0\r\n"
+            "Content-Type: text/plain; charset=\"utf-8\"\r\n"
+            "Content-Transfer-Encoding: 7bit\r\n\r\n"
+            "%s\r\n" % ("Date: %s\r\n" % date if date else "", mid, answers, ROOT_KEY, answers, text)).encode("ascii")
+
+
 class Move(Restart):
     names = (REQUEST, MOVE)
 
@@ -201,6 +216,32 @@ class MoveToOneClearTime(Move):
         self.assertIn("has moved from Thu Dec 3, 4:00 PM Central (2:00 PM Pacific) to "
                       "Fri Dec 4, 1:00 PM Central (11:00 AM Pacific), 30 min.",
                       m.get_body(preferencelist=("plain",)).get_content())
+
+
+class AChainOfMoves(Move):
+    """Moves are not offers, so the two-offer limit does not bound them; the send caps do (5 replies on
+    a thread in a day). The gate reads those caps before a move's new booking is written (G7), so a
+    move she could not answer changes nothing: the calendar stays at her last word to the sender."""
+
+    def test_a_move_past_the_days_replies_on_the_thread_is_held_before_the_calendar_changes(self):
+        answers = MOVE_KEY
+        for hhmm, day in (("1015", "Friday December 4"), ("1025", "Monday December 7"),
+                          ("1035", "Tuesday December 8"), ("1045", "Wednesday December 9")):
+            key = "20261201.%s.priya.again@northwind.example" % hhmm
+            add(self.root, "08z-%s.eml" % hhmm, from_priya(
+                key, "Tue, 01 Dec 2026 %s:%s:00 -0800" % (hhmm[:2], hhmm[2:]),
+                compose.new_message_id(DORIS, answers, "T5", 1),
+                "Sorry, one more change. Could we move to %s at 1:00 PM Central instead?" % day), {"forwarded": "no"})
+            answers = key
+        s = self.run_once()
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T5", "T5", "T5", "T5"])   # five on the thread today
+        last = self.sent(PRIYA)[-1][1].get_body(preferencelist=("plain",)).get_content().splitlines()[0]
+        self.assertIn("to Tue Dec 8, 1:00 PM Central", last)
+        self.assertEqual(self.on_calendar(), ["20261208T190000Z"])                     # where her last word left it
+        self.assertEqual(self.closing(s, "1045.priya.again"), ["hold:gate_blocked"])
+        self.assertEqual(self.writes(s, "1045.priya.again"), [])
+        self.assertEqual(self.bookings()[-2:], [("20261208T190000Z", "confirmed"), ("20261209T190000Z", "blocked")])
+        self.assertEqual([t for t in self.templates_sent(OWNER) if t == "S1"], ["S1"])
 
 
 class TheRestOfRulingSeven(Move):
@@ -376,6 +417,40 @@ class KilledPartWay(Move):
         self.assert_moved_once(s2)
         self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])   # a no-op on an event already off
 
+    def stopped_in_her_delete_of_the_old_booking(self):
+        """The kill switch lands while her delete of the old booking is in flight, and the server had
+        taken the delete: the supervisor marks the booking of a call in flight unconfirmed
+        (supervisor.record_halt). Then a run on the same ledger."""
+        real = sandbox_mod.SandboxCalendar.delete
+
+        def delete_then_die(cal, booking_id):
+            real(cal, booking_id)
+            raise Crash("delete")
+
+        with mock.patch.object(sandbox_mod.SandboxCalendar, "delete", delete_then_die):
+            with self.assertRaises(Crash):
+                self.run_once()
+        led = ledger_mod.Ledger(os.path.join(self.state, "ledger.sqlite"))
+        try:
+            led.set_booking_state(self.booking_id(OLD), "unconfirmed")
+        finally:
+            led.close()
+        return self.run_once()
+
+    def test_a_delete_of_the_old_booking_the_kill_switch_marked_unconfirmed_still_finishes_the_move(self):
+        s2 = self.stopped_in_her_delete_of_the_old_booking()
+        self.assert_moved_once(s2)
+
+    def test_the_same_delete_on_the_way_to_other_times_still_ends_in_the_cancel_and_her_times(self):
+        # the time Priya names is taken, so the move is the rest of ruling 7. Her old event is off the
+        # calendar when the stop lands, so the next run has to finish and say so, as a cancel does
+        owner_busy(self.root, "owner-on-the-new-time", "20261203T220000Z", "20261203T223000Z")
+        s2 = self.stopped_in_her_delete_of_the_old_booking()
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T18"])
+        self.assertEqual(self.on_calendar(), [])
+        self.assertEqual(self.bookings(), [(OLD, "cancelled")])
+        self.assertEqual(self.closing(s2, "priya.move"), ["move"])
+
     def test_killed_after_hers_came_off_before_the_reply(self):
         s2 = self.crash_then_run(loop._Run, "reply", lambda run, e, f, template, *a, **k: template == "T5")
         self.assert_moved_once(s2)
@@ -490,6 +565,78 @@ class KilledPartWay(Move):
         self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "gone")])
         self.assert_nothing_written_again(s2)
 
+    def test_a_second_copy_of_the_move_that_arrives_while_she_is_down_is_a_duplicate_and_the_move_finishes(self):
+        # only what a sender's stop drops is looked at again for work left part way: a second copy is no such thing
+        def a_second_copy_arrives():
+            inbox = os.path.join(self.root, "inbox")
+            with open(os.path.join(inbox, MOVE), "rb") as fh:
+                raw = fh.read()
+            with open(os.path.join(inbox, "facts.json"), encoding="utf-8") as fh:
+                add(self.root, "08z-priya-move-copy.eml", raw, json.load(fh)[MOVE])
+
+        s2 = self.crash_then_run(loop._Run, "unbook", lambda run, e, f, bid, slot: True,
+                                 between=a_second_copy_arrives)
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T5"])
+        self.assertEqual(self.on_calendar(), [NEW])
+        self.assertEqual(self.bookings(), [(OLD, "cancelled"), (NEW, "confirmed")])
+        self.assertEqual(self.ledger()._all("SELECT reason_code FROM holds"), [])
+        self.assertEqual(self.templates_sent(OWNER), [])
+        self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])
+
+
+class TheSenderOptsOutWhileSheIsDownPartWay(Move):
+    """A kill part way through the move, and the sender's own "stop emailing me" arrives while she is
+    down. A sender's queued mail is dropped at their stop, but a message that had already written to
+    the calendar is not filed away half done with nobody told: the owner gets it as a hold, with the
+    calendar as the kill left it, and the sender gets nothing more."""
+
+    def stop_arrives(self):
+        add(self.root, "09-priya-stop.eml", from_priya(
+            "20261201.1007.priya.stop@northwind.example", "Tue, 01 Dec 2026 10:07:00 -0800",
+            compose.new_message_id(DORIS, ROOT_KEY, "T1", 1), "Please stop emailing me."), {"forwarded": "no"})
+
+    def test_a_move_with_the_new_time_booked_and_hers_still_on_is_held_for_the_owner(self):
+        s2 = self.crash_then_run(loop._Run, "unbook", lambda run, e, f, bid, slot: True, between=self.stop_arrives)
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])                  # nothing after her stop
+        self.assertEqual(self.closing(s2, "priya.stop"), ["suppress"])
+        self.assertEqual(self.closing(s2, "priya.move"), ["hold:internal_error"])
+        self.assertEqual([t for t in self.templates_sent(OWNER) if t == "S1"], ["S1"])
+        self.assertEqual(self.on_calendar(), [OLD, NEW])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "confirmed")])
+        self.assertEqual(self.writes(s2), [])                                 # as the kill left it
+        errors = [l["payload"] for l in receipts.read_lines(s2.receipts_path) if l["kind"] == "error"]
+        self.assertEqual([p["step"] for p in errors], ["stop_scan"])          # the hold's error line says why
+        # the stop's own line counts it once among the requests the stop ended
+        self.assertEqual(self.closing_line(s2, "priya.stop")["payload"]["dropped"], 1)
+
+    def test_a_move_already_answered_is_filed_at_the_stop_with_no_hold(self):
+        # killed after T5 went and before the closing line: nothing is half done, so there is nothing to hold
+        s2 = self.crash_then_run(loop._Run, "close", lambda run, e, kind, outcome, *a, **k: outcome == "move",
+                                 between=self.stop_arrives)
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T5"])
+        self.assertEqual(self.closing(s2, "priya.move"), ["dropped"])
+        self.assertEqual(self.templates_sent(OWNER), [])
+        self.assertEqual(self.on_calendar(), [NEW])
+
+    def test_a_message_already_held_before_the_kill_keeps_its_one_hold(self):
+        # two hours is longer than she books: held, nothing cancelled; the kill comes as the notice is to go
+        ask(self.root, b"Could we move to Thursday December 3 at 4:00 PM Central for two hours instead?")
+        s2 = self.crash_then_run(loop._Run, "notice", lambda run, e, code, mid, f: True, between=self.stop_arrives)
+        self.assertEqual(self.closing(s2, "priya.move"), ["dropped"])
+        self.assertEqual([r["reason_code"] for r in self.ledger()._all("SELECT reason_code FROM holds")],
+                         ["hold.longer_than_hour"])
+        self.assertEqual(self.on_calendar(), [OLD])
+
+    def test_a_move_not_yet_begun_is_dropped_at_the_stop_as_any_queued_mail(self):
+        # killed before the move wrote anything down: nothing is half done, so it is filed as dropped
+        s2 = self.crash_then_run(loop._Run, "move_fresh", lambda run, e, f, plan, bid: True,
+                                 between=self.stop_arrives)
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.closing(s2, "priya.move"), ["dropped"])
+        self.assertEqual(self.templates_sent(OWNER), [])
+        self.assertEqual(self.on_calendar(), [OLD])
+        self.assertEqual(self.closing_line(s2, "priya.stop")["payload"]["dropped"], 1)
+
 
 class AfterTheMeetingBegan(Move):
     """A mail that reaches her once the meeting has begun moves nothing: "your call has moved from
@@ -499,26 +646,44 @@ class AfterTheMeetingBegan(Move):
     def test_a_request_on_the_thread_after_the_meeting_is_held_and_the_meeting_stays(self):
         self.run_once()
         t1 = compose.new_message_id(DORIS, ROOT_KEY, "T1", 1)
-        add(self.root, "09-priya-follow-up.eml", (
-            "From: Priya Raman <priya@northwind.example>\r\n"
-            "To: Doris <doris.htm@fastmail.com>\r\n"
-            "Subject: Re: Quick call this week?\r\n"
-            "Date: Thu, 03 Dec 2026 09:00:00 -0800\r\n"
-            "Message-ID: <20261203.0900.priya.followup@northwind.example>\r\n"
-            "In-Reply-To: %s\r\n"
-            "References: <%s> %s\r\n"
-            "MIME-Version: 1.0\r\n"
-            "Content-Type: text/plain; charset=\"utf-8\"\r\n"
-            "Content-Transfer-Encoding: 7bit\r\n\r\n"
-            "Great talking yesterday. Could we do a follow-up on Thursday December 10 at 4:00 PM Central?\r\n"
-            % (t1, ROOT_KEY, t1)).encode("ascii"), {"forwarded": "no"})
+        add(self.root, "09-priya-follow-up.eml", from_priya(
+            "20261203.0900.priya.followup@northwind.example", "Thu, 03 Dec 2026 09:00:00 -0800", t1,
+            "Great talking yesterday. Could we do a follow-up on Thursday December 10 at 4:00 PM Central?"),
+            {"forwarded": "no"})
         s2 = self.restart_at("2026-12-03T17:05:00Z")                # the day after the meeting
         self.assertEqual(self.templates_sent(PRIYA), ["T1"])
-        self.assertEqual(self.closing(s2, "priya.followup"), ["hold:not_in_ledger"])
+        self.assertEqual(self.closing(s2, "priya.followup"), ["hold:outside_classes"])
+        notice = self.sent(OWNER)[-1][1].get_body(preferencelist=("plain",)).get_content()
+        self.assertIn("not something I handle, or I wasn't sure", " ".join(notice.split()))
         self.assertEqual([t for t in self.templates_sent(OWNER) if t == "S1"], ["S1"])
         self.assertEqual(self.on_calendar(), [OLD])
         self.assertEqual(self.bookings(), [(OLD, "confirmed")])
         self.assertEqual(self.writes(s2, "priya.followup"), [])
+
+
+    def test_a_mail_with_no_date_reached_her_when_she_first_read_it_on_every_later_reading(self):
+        # the sandbox gives a mail with no Date header her clock as its arrival. Its cancel takes her
+        # event off, then a kill; the next run starts after the meeting's time. The mail still reached
+        # her before the meeting began (her ledger wrote that down), so the cancel is finished
+        self.run_once()
+        add(self.root, "08-priya-nodate.eml", from_priya(
+            "20261201.1005.priya.nodate@northwind.example", None, compose.new_message_id(DORIS, ROOT_KEY, "T1", 1),
+            "Something came up, please cancel our call."), {"forwarded": "no"})
+        real, fired = loop._Run.reply, []
+
+        def die_at_the_reply(run, e, f, template, *a, **k):
+            if template == "T10" and not fired:
+                fired.append(True)
+                raise Crash("reply")
+            return real(run, e, f, template, *a, **k)
+
+        with mock.patch.object(loop._Run, "reply", die_at_the_reply):
+            with self.assertRaises(Crash):
+                self.run_once()
+        self.assertEqual((self.on_calendar(), self.bookings()), ([], [(OLD, "cancelled")]))     # T10 is owed
+        s2 = self.restart_at("2026-12-03T17:05:00Z")                # the day after the meeting's time
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T10"])
+        self.assertEqual(self.closing(s2, "priya.nodate"), ["cancel"])
 
 
 class TheBookingAMoveTakesThePlaceOf(unittest.TestCase):

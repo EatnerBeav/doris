@@ -411,14 +411,25 @@ class CancelAndMove(WhyIsListed):
     def test_a_cancel_or_a_move_that_reached_her_once_the_meeting_had_begun_holds(self):
         # a meeting under way or over is nothing to cancel or move: "is cancelled" or "has moved" would
         # not be true of it. Held whatever the mail asks, a new request on that thread included; and
-        # held when she cannot tell when the mail reached her
+        # held when she cannot tell when the mail reached her. The owner reads "not something I handle":
+        # she has the booking, so "a booking I don't have" would not be true either
         began = slot().start_utc
         clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
         for arrived in (began, began + dt.timedelta(hours=3), None):
             for cls, kw in (("cancel", {}), ("move", {}), ("move", clear), ("meeting_request", clear)):
                 p = policy.decide(facts(cls, branch="2", thread=self.booked(), arrived=arrived, **kw))
-                self.assertEqual((p.action, p.hold_code, p.slot), ("hold", "hold.not_in_ledger", None),
+                self.assertEqual((p.action, p.hold_code, p.slot), ("hold", "hold.outside_classes", None),
                                  (arrived, cls))
+                self.assertWhy(p, "hold.outside_classes")
+
+    def test_a_booking_her_ledger_gives_no_time_for_is_never_cancelled_or_moved(self):
+        # she cannot tell whether its meeting has begun, so it is held like one that has
+        no_time = self.booked()
+        no_time.live_booking["slot"] = None
+        clear = {"parse": parse("book", instant=THU_2), "model_agrees": True}
+        for cls, kw in (("cancel", {}), ("move", {}), ("move", clear)):
+            p = policy.decide(facts(cls, branch="2", thread=no_time, **kw))
+            self.assertEqual((p.action, p.hold_code), ("hold", "hold.outside_classes"), cls)
 
     def test_a_cancel_or_a_move_that_reached_her_just_before_the_meeting_began_goes_on(self):
         just_before = slot().start_utc - dt.timedelta(seconds=1)

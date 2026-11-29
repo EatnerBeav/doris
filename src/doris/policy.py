@@ -282,16 +282,19 @@ def _begun(booking, f):
     """Her booking's meeting had already begun when this mail reached her, or she cannot tell: it is
     under way or over, so it is nothing to cancel or move ("is cancelled" or "has moved" would not be
     true of it, and the event of a meeting that took place stays on the calendar). When the mail
-    reached her is the same on every reading of it, so a restart never changes the answer."""
+    reached her is the same on every reading of it, so a restart never changes the answer. The hold
+    is the one for a request outside her classes ("not something I handle"): she has the booking, so
+    "a booking I don't have" would not be true."""
     slot = booking.get("slot")
     return slot is None or not _aware(f.arrived) or slot.start_utc <= f.arrived
 
 
 def _cancel(f):
     b = f.thread.live_booking
-    # none, marked gone, not this sender's, or a meeting that had already begun
-    if b is None or b.get("sender") != f.sender or _begun(b, f):
+    if b is None or b.get("sender") != f.sender:        # none, marked gone, or not this sender's
         return _hold("hold.not_in_ledger")
+    if _begun(b, f):                                    # hers, but no longer hers to cancel: his to read
+        return _hold("hold.outside_classes")
     return Plan(action="cancel", outcome="cancel", why=_why("policy.cancel_own"), template="T10",
                 booking_id=b["booking_id"])
 
@@ -314,8 +317,10 @@ def _move(f):
     offer (T18), the sender's own times first."""
     t = f.thread
     b = t.live_booking
-    if b is None or b.get("sender") != f.sender or _begun(b, f):
+    if b is None or b.get("sender") != f.sender:
         return _hold("hold.not_in_ledger")
+    if _begun(b, f):                            # a second meeting on the thread is the owner's to book too
+        return _hold("hold.outside_classes")
     parse = f.parse
     rule = getattr(parse, "length_rule", None)
     if rule in LENGTH_HOLDS:                    # ruling 5, as for a new request: nothing is cancelled

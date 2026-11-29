@@ -401,7 +401,9 @@ SEND_CAPS = (("sends_hour", caps.SENDS_PER_HOUR), ("sends_run", caps.SENDS_PER_R
 def _g7_under_caps(action, ctx):
     """G7. Under caps: per hour, per run, per thread per day, per thread total, two offers per
     thread, ever (ruling 6, locked call 9), and one nudge per thread, ever. Counts are what is already
-    done, so this one must fit."""
+    done, so this one must fit. A move's new booking stands beside the one it moves (G12) until one
+    reply says the call has moved: with a send cap reached that reply could not go, so the booking
+    is refused here and the calendar stays where her last word to the sender left it."""
     counts = _need(ctx, "counts")(action.thread_key)
     if action.kind == "send_reply":
         word, limits = "send", list(SEND_CAPS)
@@ -413,13 +415,16 @@ def _g7_under_caps(action, ctx):
         word, limits = "hold_notice", [("hold_notices_hour", caps.HOLD_NOTICES_PER_HOUR)]
     else:
         word, limits = "booking", [("calendar_writes_run", caps.CALENDAR_WRITES_PER_RUN)]
+        if action.kind == "calendar_create" and action.evidence.get("moves") is not None:
+            limits += list(SEND_CAPS)
     seen = {}
     for name, limit in limits:
         count = counts[name]
         if isinstance(count, bool) or not isinstance(count, int) or count < 0:
             raise _OffContract("counts." + name)
         if count >= limit:
-            return _fail(rule="nudge" if name == "nudges_thread" else word, cap=name, count=count, limit=limit)
+            rule = "nudge" if name == "nudges_thread" else "send" if (name, limit) in SEND_CAPS else word
+            return _fail(rule=rule, cap=name, count=count, limit=limit)
         seen[name] = count
     return _pass(**seen)
 
@@ -690,8 +695,10 @@ def _g14_her_own_event(action, ctx):
 def _g15_clean_readback(action, ctx):
     """G15. Clean read-back (ruling 4): after the write her event was read back, matched, and nothing
     else overlapped it. Until then no confirmation is sent, and a booking marked
-    collision_unresolved is never confirmed, restart included. The move reply (T5) says a second
-    thing, that the old time is gone (ruling 7): _moved_from reads that from her ledger too."""
+    collision_unresolved is never confirmed, restart included. A confirmation also leaves the thread
+    with one booking: G12 lets a move's new booking stand beside the one it takes the place of, and
+    no reply says a meeting is booked while that one still stands (ruling 7). The move reply (T5)
+    says a second thing, that the old time is gone: _moved_from reads that from her ledger too."""
     booking_id = _booking_id(action)
     if not _yes_no(_need(ctx, "readback_clean")(booking_id), "readback_clean"):
         return _fail(readback="not_clean")
@@ -700,6 +707,11 @@ def _g15_clean_readback(action, ctx):
         return _fail(readback="clean", booking="not_in_ledger")
     if record["state"] not in CONFIRMABLE_STATES:
         return _fail(readback="clean", booking=str(record["state"]))
+    live = _need(ctx, "live_bookings_for_thread")(action.thread_key)
+    if not isinstance(live, (list, tuple)):
+        raise _OffContract("live_bookings_for_thread")
+    if any(b["booking_id"] != booking_id for b in live):
+        return _fail(readback="clean", booking=str(record["state"]), thread="has_another")
     detail = {"readback": "clean", "booking": str(record["state"])}
     if action.template == MOVED:
         ok, said = _moved_from(action, ctx, record)

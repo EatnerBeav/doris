@@ -879,6 +879,29 @@ class G7Test(GateTest):
                 self.assertEqual(self.one(result, "G7").detail["cap"], name)
                 self.assertEqual(result.why["text"], "Blocked by G7: a cap is reached (send).")
 
+    def test_g7_blocks_a_moves_new_booking_when_the_reply_that_ends_the_move_could_not_go(self):
+        """G12 lets a move's new booking stand beside the one it moves, until one reply says the call
+        has moved. With a send cap reached that reply could not go, so the move is not begun and the
+        calendar stays where her last word to the sender left it."""
+        for name, limit in self.SEND_CAPS:
+            with self.subTest(cap=name):
+                result = self.check(move_booking(), **moving(count_values=self.counts(**{name: limit})))
+                self.assertBlocked(result, "G7")
+                self.assertEqual(self.one(result, "G7").detail["cap"], name)
+                self.assertEqual(result.why["text"], "Blocked by G7: a cap is reached (send).")
+        under = {name: limit - 1 for name, limit in self.SEND_CAPS}
+        result = self.check(move_booking(), **moving(count_values=self.counts(**under)))
+        self.assertEqual(self.one(result, "G7").status, "pass")
+
+    def test_g7_reads_the_write_cap_alone_for_a_booking_that_moves_nothing(self):
+        # any other booking stands alone on its thread; the send caps are read at its reply, as before
+        full = {name: limit for name, limit in self.SEND_CAPS}
+        self.assertEqual(self.one(self.check(booking(), count_values=self.counts(**full)), "G7").status, "pass")
+        result = self.check(move_booking(), **moving(
+            count_values=self.counts(calendar_writes_run=caps.CALENDAR_WRITES_PER_RUN)))
+        self.assertBlocked(result, "G7")
+        self.assertEqual(result.why["text"], "Blocked by G7: a cap is reached (booking).")
+
     def test_g7_blocks_a_third_offer_on_a_thread(self):
         for template in ("T2", "T3", "T4", "T13", "T18"):
             with self.subTest(template=template):
@@ -1526,6 +1549,34 @@ class G15Test(GateTest):
                 result = self.check(moved(slots=slots), **after_move())
                 self.assertBlocked(result, "G15")
                 self.assertEqual(self.one(result, "G15").detail["times"], "not_the_bookings")
+
+    def test_g15_blocks_a_confirmation_while_another_booking_stands_on_the_thread(self):
+        """G12 lets a move's new booking stand beside the one it takes the place of. No reply says a
+        meeting is booked until the thread is back to one: with her old booking still standing, T1 for
+        the new time is blocked, and so is T5 naming some other booking of theirs cancelled long ago."""
+        old, new = old_record(), new_record(state="confirmed")
+        both = dict(ledger={old["booking_id"]: old, new["booking_id"]: new}, live=new, lives=[old, new])
+        result = self.check(confirm(), **both)
+        self.assertBlocked(result, "G15")
+        self.assertEqual(self.one(result, "G15").detail,
+                         {"readback": "clean", "booking": "confirmed", "thread": "has_another"})
+        past = old_record(booking_id="doris-l0ng4g0", state="cancelled", slot=SLOT2)
+        three = dict(ledger={old["booking_id"]: old, new["booking_id"]: new, past["booking_id"]: past},
+                     live=new, lives=[old, new])
+        said = moved(evidence={"moved_from": past["booking_id"]}, slots={"old_start": SLOT2.start_utc})
+        result = self.check(said, **three)
+        self.assertBlocked(result, "G15")
+        self.assertEqual(self.one(result, "G15").detail["thread"], "has_another")
+        # the same reply with her old booking off passes: the rule reads the thread, not the reply
+        gone = dict(three, lives=[new])
+        gone["ledger"] = dict(three["ledger"], **{old["booking_id"]: old_record(state="cancelled")})
+        self.assertPasses(self.check(said, **gone))
+
+    def test_g15_an_unreadable_list_of_the_threads_bookings_errors(self):
+        self.assertBlocked(self.check(confirm(), state="written", live_bookings_for_thread=raises(RuntimeError("db"))),
+                           "G15", status="error")
+        self.assertBlocked(self.check(confirm(), state="written", live_bookings_for_thread=lambda thread_key: None),
+                           "G15", status="error")
 
     def test_g15_a_move_reply_whose_ledger_rows_carry_no_times_errors(self):
         old = old_record(state="cancelled")

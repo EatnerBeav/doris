@@ -63,6 +63,8 @@ NEW_OFFER_TEMPLATES = frozenset({"T2", "T3", "T4", "T13", "T18"})   # each one i
 REPLY_TEMPLATES = ("T1", "T2", "T3", "T4", "T5", "T10", "T12", "T13", "T18")   # her one reply to a message
 # Her own booking for a message that a kill or a stop left part way: picked up again, never made again.
 RESUMABLE_BOOKING_STATES = ("intent", "unconfirmed", "written", "confirmed", "collision_unresolved", "removed")
+# the old booking of a move whose removal was begun, was done, or was left in doubt by a stop in her delete
+UNDER_WAY = ("cancelling", "cancelled", "unconfirmed")
 NOTICE_WITHOUT_TIMES = frozenset({"hold.owner_mail", "hold.calendar_down", "hold.unknown_result", "hold.no_slot",
                                   "hold.remove_failed", "hold.internal_error"})
 
@@ -563,8 +565,9 @@ class _Run:
             is_seen=lambda key: led.message_seen(key) and ledger_mod.norm_id(key) not in self.redo,
             is_her_message_id=led.is_her_message_id, is_silenced=led.is_silenced,
             addresses_written_on_thread=led.addresses_written_on_thread, thread_of=led.thread_of_sent,
+            # a message read again after a kill is in the batch in hand, where the stop scan counts it once
             queued_count=lambda addr: len([m for m in led.unprocessed_messages(sender=addr)
-                                           if ledger_mod.norm_id(m["key"]) not in self.batch_keys]))
+                                           if ledger_mod.norm_id(m["key"]) not in self.batch_keys | self.redo]))
 
     def open_ledger(self):
         """The mode's ledger. Live (ruling 8): no ledger, no run, unless told to start fresh; a fresh
@@ -941,7 +944,8 @@ class _Run:
         early = [e for e in entries if e.settled_by() is not None and e.settled_by().screen in (1, 2, 4)]
         early.sort(key=lambda e: e.settled_by().outcome != "suppress")
         for e in early:
-            self.close_screened(e)
+            if not self.held_part_way(e):
+                self.close_screened(e)
         # (3) ruling 17: her future bookings are read on the calendar, once a cycle, after the stop scan and
         # before any new message is handled
         self.check_bookings()
@@ -981,6 +985,27 @@ class _Run:
         booked = self.ledger.bookings_for_thread(e.thread)
         return (any(ledger_mod.norm_id(b["message_key"]) == own for b in booked)
                 or self.unbooked_here(e, booked) is not None)
+
+    def held_part_way(self, e):
+        """A message from a sender who has opted out since, read again after a kill or a stop, that had
+        already written to the calendar or begun a reply her Sent folder may not show. Filed as dropped
+        it would stay half done with nobody told (a move part way leaves both meetings standing). The
+        owner gets it as a hold, with everything as the kill left it; the sender gets nothing more."""
+        r = e.settled_by()
+        if not (r.screen == 4 and r.outcome == "file" and self.acted_on(e)):
+            return False
+        if self.ledger.hold_for_message(e.key) is not None or self.replied(e):
+            return False                    # held already, or answered: only its closing line was owed
+        self.observe(e)
+        self.error(e, "stop_scan", RuntimeError("the sender opted out while this message was part way done; "
+                                               "what it had done is left as it is"))
+        self.hold_code(e, "hold.internal_error")
+        return True
+
+    def replied(self, e):
+        """Her one reply to this message went: the mail server took it, by her ledger."""
+        return any((self.ledger.send(compose.new_message_id(self.cfg.doris_addr, e.key, t, 1)) or {}).get("state")
+                   in ledger_mod.SENT_STATES for t in REPLY_TEMPLATES)
 
     def write_down(self, e):
         """Queued means written down (A3): the whole batch is in the ledger before any of it runs."""
@@ -1140,11 +1165,15 @@ class _Run:
             pick = parser.match_pick(msg.own_text, offered, parse.zone, now)
         agrees, e.agree = parser.model_agrees(parse, answer) if answer.ok else (False, {"reason": "no_model"})
         own = self.own_effects(e) if e.redo else {}
+        # when it reached her is what her ledger wrote down at its first reading, the same on every
+        # later one (a sandbox mail with no Date header takes her clock, which a later run reads later)
+        first = self.ledger.message(e.key) if e.redo else None
+        arrived = first["received_utc"] if first is not None else e.item.received_utc
         return policy.Facts(sender=msg.from_addr, branch=str(s8.get("branch", "else")),
                             others_on_thread=int(s8.get("others_on_thread", 0) or 0), thread=thread, answer=answer,
                             parse=parse, model_agrees=agrees, pick=pick, money_code=policy.money_check(msg.own_text),
                             reply_to_mismatch=any(not screens.same_address(r, msg.from_addr) for r in msg.reply_to),
-                            arrived=e.item.received_utc, **own)
+                            arrived=arrived, **own)
 
     def own_effects(self, e):
         """What a message read again after a kill or a stop already did (ruling 8, A3), for policy to
@@ -1590,11 +1619,11 @@ class _Run:
         any other event: a new time that overlaps the meeting being moved is not free to book first."""
         now, slot, msg = self.now(), plan.slot, e.msg
         old = self.ledger.booking(plan.booking_id)
-        if old is None or old["state"] not in ledger_mod.ON_CALENDAR_STATES + ("cancelling", "cancelled"):
+        if old is None or old["state"] not in ledger_mod.ON_CALENDAR_STATES + UNDER_WAY:
             self.drop_booking(bid)              # gone, or never hers to move: as the policy table holds it
             return self.hold_code(e, "hold.not_in_ledger", f)
         if old["state"] not in ledger_mod.ON_CALENDAR_STATES:
-            self.drop_booking(bid)              # this message's own cancel of it was under way before a kill
+            self.drop_booking(bid)              # this message's own cancel of it was under way before a kill or a stop
             return self.move_instead(e, f, plan, None)
         ok, rule = slots.bookable(slot, now, written=True)
         if not ok:
