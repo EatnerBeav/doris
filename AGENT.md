@@ -17,7 +17,7 @@ She handles these alone, with no human in the loop:
 - Newsletters, notifications, FYIs, auto-replies and out-of-office: filed, no reply.
 - Opt-outs ("stop", "unsubscribe", "take me off your list"): that sender is silenced.
 
-Everything else is held for the owner with the reason and a draft: money, legal, complaints, anything outside her classes, or the model unsure. A hold means "this needed a human, so she drafted it and did not send it." Holds are policy, not approvals: every run counts human approvals, and the count is 0. There is no approval path in the code, so that count cannot be anything else; the number that measures how much she does alone is how much she settles without a hold (the demo day: 13 handled, 2 held).
+Everything else is held for the owner with the reason and a starter reply (written by code, never the model; he sends it from his own mail if he wants it): money, legal, complaints, anything outside her classes, or the model unsure. A hold means "this needed a human, so she drafted it and did not send it." Holds are policy, not approvals: every run counts human approvals, and the count is 0. There is no approval path in the code, so that count cannot be anything else; the number that measures how much she does alone is how much she settles without a hold (the demo day: 13 handled, 2 held).
 
 ## Architecture: six steps, one loop
 
@@ -48,7 +48,7 @@ Every send and every calendar write is one of five fixed action kinds (`shapes.A
 | Action | What it is | Who it can reach |
 |---|---|---|
 | `send_reply` | An approved template (T1, T2, T3, T4, T5, T9, T10, T12, T13, T18) | The sender of the message she is answering, on their thread, with one blind copy to the owner's address from config. The nudge (T9) answers no message: it goes only to the address her open offer on that thread went to |
-| `send_hold_notice` | S1: the reason, the sender's own words (defanged, codes blanked) and a draft | The owner only |
+| `send_hold_notice` | S1: the reason, the sender's own words (defanged, codes blanked) and a starter reply, with meeting times only when the hold is about a meeting | The owner only |
 | `send_digest` | S2: the day's counts, from receipts | The owner only |
 | `calendar_create` | Her event, create-only, under her own booking ID | The owner's calendar. No organizer, no attendees, so the calendar server mails nobody |
 | `calendar_delete` | Removes her own event by booking ID | The owner's calendar, her own `doris-` events only |
@@ -148,6 +148,8 @@ Settings that are not secrets: `DORIS_OWNER_ADDRESS` (where hold notices, the di
 - The nudge never offers a new time. It lists only the offer's own times that are still available and more than a day away, so an offer of times in the next three days often has none left when the nudge is due two business days later: then no nudge goes, and the offer stays open until it expires.
 - After a nudge that dropped a time, the numbers are the nudge's. A number in a reply written after the nudge is read on the nudge's list, even when that reply answers the first offer email, so "number 2" can book a different time than it named there. Her confirmation states the time she booked, and one reply moves or cancels it.
 - The calendar check sees a booking that is gone, not one that was edited: a moved or shortened event is not noticed.
+- After her calendar write, a read-back that confirms nothing (the calendar fails twice, or shows her event changed or missing) holds the email with nothing sent to the prospect, but she does not take her event off again: it may still be on the owner's calendar, and the owner's notice does not say so. The same for a write that got no answer and landed after she looked. SAFETY.md, "Fail closed and loud", has the whole of it.
+- One meeting per sender on a thread: a new request, a pick or a yes on a thread where her booking stands is read as a move of that meeting, even when the sender asked for a second call. Her reply (T5 or T18) says the call moved or was cancelled.
 - A move's reply (T5) carries one calendar file, the entry for the new time. It does not take the old entry off the sender's own calendar; the reply's words say the call has moved. A cancel's file (T10, T18) does remove its entry.
 - A move that names a time the calendar no longer has free, or one her own meeting with that sender overlaps, is not booked first: she cancels the old meeting and offers times, that time first if it is free once hers is off.
 - A cancel, a move or a new request that reaches her once the thread's meeting has begun is held for the owner ("not something I handle"): nothing is cancelled, moved or booked, and the event stays on the calendar. A second meeting on that thread is the owner's to book. The test is when the mail reached her: one that arrived before the meeting began is still acted on if she reads it after (she was stopped in between).
