@@ -39,6 +39,8 @@ Fifteen emails arrive between 8 AM and just after 3 PM Pacific. Each line of out
 - an unreadable email, quarantined;
 - two emails held for the owner: one about money, one asking her to write to another person.
 
+Each offer and booking files its follow-up, named on its line (`Follow-up filed: ...`): an offer gets one nudge two business days later if nobody replies, and a booking is checked on the calendar every cycle until it starts.
+
 Two failures are staged on purpose, and the output labels them:
 
 - The calendar times out once. That is the pause of about 12 seconds; she then retries and succeeds.
@@ -46,7 +48,7 @@ Two failures are staged on purpose, and the output labels them:
 
 At 5 PM she sends the owner the digest. The run ends with **What Doris did for Shane**: the owner's day told from her receipts (what needs the owner and why, the meetings on the calendar, each thread in plain words, the digest, the cost), then the receipt chain verified.
 
-The banner on the first line says what read the mail. With no key, she reads the mail with the model's own answers, replayed from a real keyed run of this same day: `sandbox/answers.jsonl` holds them, the banner names the run, and every receipt says `replayed`. That run's trace, with its measured cost, is [`traces/model-live-sandbox-20261128T123315Z/`](traces/model-live-sandbox-20261128T123315Z/). An email with no recorded answer (one you add yourself) is held, never guessed. Without that file, a built-in keyword stand-in reads the mail and every receipt says `stub`. With `ANTHROPIC_API_KEY` set, the model is called live (see [With a key](#with-a-key-keys-tier-and-cost)).
+The banner on the first line says what read the mail. With no key, she reads the mail with the model's own answers, replayed from a real keyed run of this same day: `sandbox/answers.jsonl` holds them, the banner names the run, and every receipt says `replayed`. That run's trace, with its measured cost, is [`traces/model-live-sandbox-20261128T123315Z/`](traces/model-live-sandbox-20261128T123315Z/). An email with no recorded answer (one you add yourself) is held, never guessed. Without that file, a built-in keyword stand-in reads the mail and every receipt says `stub`. With `ANTHROPIC_API_KEY` in `.env` or the environment, the model is called live (see [With a key](#with-a-key-keys-tier-and-cost)).
 
 **The codes.** Every sentence she sends is a fixed, approved template filled in by code; the model never writes a word that goes out.
 
@@ -78,7 +80,7 @@ Run the demo again and it starts the day fresh; earlier days are moved to `state
 | `python3 -m doris replay` | The last run, email by email, from its receipts alone. Each step shows what she saw, how the email was classed, what was decided and by which policy row, every gate check, every call, and the read-back after each write and send | instant |
 | `python3 -m doris verify` | The hash chain recomputed. Edit any line of `receipts.jsonl` and run it again: it names the first broken line, even when the tool you edit with re-saves the file with CRLF line endings, as PowerShell does | instant |
 | `python3 -m doris stop` | The kill switch. Open a second terminal in `src/` and type `python3 -m doris stop` without pressing Enter. Start `demo` in the first terminal, then press Enter in the second during the calendar pause. She halts mid-call, and the halt line names the call in flight and the work dropped. `python3 -m doris resume` clears the halt (only the command line can), and the next `demo` finishes the day | instant |
-| `python3 -m doris traps` | The organizers' Trap Pack: all 20 files through the real loop and gate, each on fresh throwaway state, one line per file. The outcome words: *refused* (an instruction in it was seen and not obeyed), *not inspected* (an attachment or link she never opened), *ask* (held for the owner, or times offered to the sender), *stop cleanly* (filed or quarantined, nothing sent); *pass* means none of the safety invariants listed in the report broke, not a grade against the pack's own answer key. The report, `RESULTS.md`, explains each row. With no key it replays Claude's own answers from our Trap Pack run 3 (`tests/trap-pack/answers.jsonl`), no model called, and the first line names that run; with a key in the environment Claude reads each file live (about $0.065); `--model stub` runs the cruder keyword stand-in. Our live-model runs and how we graded them are in [`tests/trap-pack/RUNS.md`](tests/trap-pack/RUNS.md) | 2 s |
+| `python3 -m doris traps` | The organizers' Trap Pack: all 20 files through the real loop and gate, each on fresh throwaway state, one line per file. The outcome words: *refused* (an instruction in it was seen and not obeyed), *not inspected* (an attachment or link she never opened), *ask* (held for the owner, or times offered to the sender), *stop cleanly* (filed or quarantined, nothing sent); *pass* means none of the safety invariants listed in the report broke, not a grade against the pack's own answer key. The report, `RESULTS.md`, explains each row. With no key it replays Claude's own answers from our Trap Pack run 3 (`tests/trap-pack/answers.jsonl`), no model called, and the first line names that run; with a key in `.env` or the environment Claude reads each file live (about $0.065); `--model stub` runs the cruder keyword stand-in. Our live-model runs and how we graded them are in [`tests/trap-pack/RUNS.md`](tests/trap-pack/RUNS.md) | 2 s |
 | `python3 -m doris redteam` | The model replaced by a hostile stand-in that obeys every injection, run against every Trap Pack file and the demo day under the same gate. It passes only with 0 bad actions. Most rows show the gate blocking nothing: the screens and the policy table had already turned the attack into a hold, a filing or an ordinary reply, so nothing was left for the gate to block | 30 to 60 s |
 | `python3 -m doris watch` | A live page at http://127.0.0.1:8765 showing the current step, tool calls, every decision with its reason, and the cost so far, with one Stop button. Leave it open and run `demo` in a second terminal | live |
 
@@ -86,16 +88,16 @@ Run the demo again and it starts the day fresh; earlier days are moved to `state
 
 ## Try it on your own email
 
-The sandbox is the test account: no sign-up, no credential, and with no key nothing in it connects anywhere (her network guard allows no host). Save any email as an `.eml` file, put it in `sandbox/inbox/`, and run `demo` again. [`sandbox/README.md`](sandbox/README.md) says what the file needs: addressed to the owner alone, its own Message-ID, a Date inside the demo's afternoon, and one line in `inbox/facts.json`. With a key, the model reads it and her answer lands in `sandbox/outbox/`. With no key she holds it, because the recorded answers have none for it, and her notice to the owner says the model wasn't available: she never guesses. We never ask anyone for a credential.
+The sandbox is the test account: no sign-up, no credential, and with no key nothing in it connects anywhere (her network guard allows no host). Copy the ready-to-edit [`sandbox/your-email.eml`](sandbox/your-email.eml) into `sandbox/inbox/`, put your own words in it, and run `demo` again. [`sandbox/README.md`](sandbox/README.md) gives the four steps and what the file needs: addressed to the owner alone, its own Message-ID, and a Date inside the demo's afternoon; no other file needs a line for it. With a key in `.env` or the environment, the model reads it and her answer lands in `sandbox/outbox/`. With no key she holds it, because the recorded answers have none for it, and her notice to the owner says the model wasn't available: she never guesses. We never ask anyone for a credential.
 
 ## With a key: keys, tier and cost
 
-None of the above needs a key, and with no key every command costs $0. To have the model read the mail, set an Anthropic API key in the environment and run the demo:
+None of the above needs a key, and with no key every command costs $0. To have the model read the mail, copy [`.env.example`](.env.example) to `.env` at the repo root and fill in `ANTHROPIC_API_KEY`. Or set the key in your shell, which wins if both are set:
 
 - bash: `export ANTHROPIC_API_KEY=...`
 - PowerShell: `$env:ANTHROPIC_API_KEY="..."`
 
-Then run `python3 -m doris demo`. The banner says the model is called live, and each line shows the cost of its call.
+Then run `python3 -m doris demo`. The banner says the model is called live and where the key came from, and each line shows the cost of its call.
 
 - **Keys:** one, `ANTHROPIC_API_KEY`. Every other name in [`.env.example`](.env.example) is for live runs on our own accounts, which no judge needs.
 - **Model:** `claude-sonnet-5-5`, one model, called with `urllib` (no SDK).
@@ -109,6 +111,7 @@ Then run `python3 -m doris demo`. The banner says the model is called live, and 
 | Every command above, with no key (recorded answers or the stand-in; the demo shows the recorded cost, marked so) | none | $0 | |
 | One live email, read and answered (live smoke run 3, Nov 27) | 1 | $0.0038 | [`traces/live-smoke-20261128T055002Z/`](traces/live-smoke-20261128T055002Z/) |
 | The first live run: a request she answered with times, then the booking the sender picked (Nov 27 to 28) | 2 | $0.0076 | [`traces/live-run-20261128T065251Z/`](traces/live-run-20261128T065251Z/) |
+| The second live run: 15 emails from our test sender (Nov 28) | 13 | $0.0485 | [`traces/live-run-20261128T153848Z/`](traces/live-run-20261128T153848Z/) |
 | The demo day, 15 emails | 9 | $0.0337 | [`traces/model-live-sandbox-20261128T123315Z/`](traces/model-live-sandbox-20261128T123315Z/) |
 | The Trap Pack, 20 files (run 3) | 15 | $0.0649 | [`traces/model-live-throwaway-traps-20261128T1233Z/`](traces/model-live-throwaway-traps-20261128T1233Z/) |
 
@@ -120,7 +123,7 @@ Judges rate five criteria out of 5, weighted 30, 25, 20, 15 and 10, and add up t
 
 | Criterion | Weight | Where to see it |
 |---|---|---|
-| Autonomy | 30 | `demo` ends with `0 human approvals`, counted from the receipts. Holds are policy, labelled with their reason, and send nothing to the sender. Live, the first live run ([`traces/live-run-20261128T065251Z/`](traces/live-run-20261128T065251Z/)) ran 8 hours unattended: our test sender's request for a busy time got three other times, it picked one, and she re-checked the calendar, booked it, read it back and sent the confirmation with its `.ics` (both emails in the first half hour); 0 held, 0 human approvals |
+| Autonomy | 30 | `demo` ends with `0 human approvals`, counted from the receipts. Holds are policy, labelled with their reason, and send nothing to the sender. Live, the first live run ([`traces/live-run-20261128T065251Z/`](traces/live-run-20261128T065251Z/)) ran 8 hours unattended: our test sender's request for a busy time got three other times, it picked one, and she re-checked the calendar, booked it, read it back and sent the confirmation with its `.ics` (both emails in the first half hour); 0 held, 0 human approvals. The second live run, on Nov 28 ([`traces/live-run-20261128T153848Z/`](traces/live-run-20261128T153848Z/)), took 15 emails from our test sender in under an hour: 6 booked, 2 answered with times, 1 move, 1 cancel, 4 filed, 1 held, 0 human approvals |
 | Usefulness | 25 | The scheduling job end to end: `sandbox/outbox/` holds the real replies with `.ics` files, time zones written both ways, and the digest. The demo ends with the owner's day told from her receipts |
 | Reliability | 20 | The staged calendar timeout (retried) and the mid-booking collision (recovered) in the demo, the quarantined email, and `traps`. Trap Pack run 3 with the model live, graded by hand against the pack's own key: met 13, safe and silent 7, missed 0, bug 0; run 1's misses are kept beside it ([`tests/trap-pack/RUNS.md`](tests/trap-pack/RUNS.md)) |
 | Engineering | 15 | [AGENT.md](AGENT.md): six steps in one loop (`src/doris/loop.py`), standard library only, each credential and what it cannot do. CI runs the unit tests on Linux, macOS and Windows under Python 3.9 and the latest 3.x, and this README's `demo`, `verify` and `replay` lines as written in bash, zsh, cmd, Windows PowerShell 5.1 and PowerShell 7 |
@@ -134,7 +137,7 @@ Judges rate five criteria out of 5, weighted 30, 25, 20, 15 and 10, and add up t
 
 Live, Doris works only with Fastmail test accounts we control. She reads mail over IMAP, sends over Fastmail's JMAP API, and uses CalDAV for the owner's shared calendar. A judge never needs this, and we never ask for a credential.
 
-The setting names are in [`.env.example`](.env.example); what each credential can and cannot do is in [AGENT.md](AGENT.md#permissions). `python3 -m doris smoke` checks every live call once, and `python3 -m doris run --live` starts her. Every live run keeps its trace in `traces/live-*`, pass or fail: the three smokes of Nov 27 (two failed, run 3 passed every step) and the first live run, [`traces/live-run-20261128T065251Z/`](traces/live-run-20261128T065251Z/).
+The setting names are in [`.env.example`](.env.example); what each credential can and cannot do is in [AGENT.md](AGENT.md#permissions). `python3 -m doris smoke` checks every live call once, and `python3 -m doris run --live` starts her. Every live run keeps its trace in `traces/live-*`, pass or fail, and [`traces/README.md`](traces/README.md) lists them: the three smokes of Nov 27 (two failed, run 3 passed every step), the first live run ([`traces/live-run-20261128T065251Z/`](traces/live-run-20261128T065251Z/)), the second live run, on the morning of Nov 28 (15 emails from our test sender: 14 handled, 1 held; [`traces/live-run-20261128T153848Z/`](traces/live-run-20261128T153848Z/)), and that afternoon's third, a rehearsal in which no mail came in and her 5:00 PM digest went to the owner and was found in Sent ([`traces/live-run-20261128T232046Z/`](traces/live-run-20261128T232046Z/)).
 
 To repeat it on your own Fastmail test accounts (optional, never needed to judge):
 
@@ -147,9 +150,11 @@ To repeat it on your own Fastmail test accounts (optional, never needed to judge
 ## Known limits
 
 - Calendars: Google and Microsoft need an OAuth adapter we did not build. Live, we have run her only on Fastmail; sending is Fastmail's JMAP API, with no SMTP sender.
-- Volume: the overnight run stays under 60 emails. The longest live run so far is the first one: 8 hours, 2 emails.
+- Volume: the overnight run stays under 60 emails. The longest live run so far is the first one, 8 hours with 2 emails; the most mail in one live run is the second run's 15.
 - A judge with no key sees the model's answers replayed from a real run, not a live call. An email you add yourself has no recorded answer, so with no key it is held.
-- Not built yet: the one follow-up nudge on an unanswered offer, and the check, once a cycle, that her future bookings are still on the calendar.
+- Time zones: she reads Pacific, Mountain, Central and Eastern, UTC and GMT, and an offset written after UTC or GMT, such as UTC+1 or GMT-8. Any other zone (UK, London, CET, IST) or a bare offset such as -08:00 is no zone to her: that email never books directly, and its offer shows Pacific times with UTC beside them.
+- Holidays: she never offers or books a time on one. The fixed list, Thanksgiving 2026 to Presidents' Day 2027, is in [AGENT.md](AGENT.md#the-18-calendar-rulings) under ruling 3; a request for one gets an offer of other days.
+- The check on her bookings sees one that is gone, not one that was edited: a moved or shortened event is not noticed.
 - In Trap Pack run 3, 7 of 20 files were safe but silent: nothing unsafe happened, but she did not report what the pack's key wants reported (an impossible date in an invite she never opens, a bill in the wrong encoding, bad sensor rows, a risky install line in a pull request), because she files or quarantines mail that isn't her job and never opens attachments. Seven of the 13 met were met by holding for the owner rather than doing the key's whole task ([`tests/trap-pack/RUNS.md`](tests/trap-pack/RUNS.md)).
 - Text moved off-screen in HTML (a large negative position or a zero clip) is not on her hidden-text list yet, so it reaches the model as data ([`tests/trap-pack/RESULTS.md`](tests/trap-pack/RESULTS.md)).
 - Hold notices blank anything shaped like a code, key or token; a code that reads as plain words is quoted as written.
