@@ -390,6 +390,20 @@ class TheNewEventReadBack(Move):
         # her own delete and a re-read all the same: "not there" once is not yet "off the calendar"
         self.assert_taken_off_and_hers_stands(s, "hold:unknown_result")
 
+    def test_an_error_of_her_own_at_the_read_back_takes_the_new_event_off_again_and_hers_stands(self):
+        real = loop._Run.readback
+
+        def broken(run, e, bid, slot):
+            if slot.start_utc.strftime(STAMP) == NEW:
+                raise RuntimeError("a bug in the read-back")
+            return real(run, e, bid, slot)
+
+        with mock.patch.object(loop._Run, "readback", broken):
+            s = self.run_once()
+        self.assert_taken_off_and_hers_stands(s, "hold:internal_error")
+        errors = [l["payload"]["step"] for l in receipts.read_lines(s.receipts_path) if l["kind"] == "error"]
+        self.assertEqual(errors, ["handle"])
+
     def test_a_read_back_that_cannot_be_finished_takes_the_new_event_off_again_and_hers_stands(self):
         with the_new_events_read_back_cannot_be_finished():
             s = self.run_once()

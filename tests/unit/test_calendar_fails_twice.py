@@ -483,6 +483,88 @@ class TheReadBackIsNotClean(CalendarDown):
         self.assert_the_next_email_is_handled(s)
 
 
+class AnErrorAfterHerWrite(CalendarDown):
+    """Not the calendar failing: a bug of her own part way, after her write. The message is held as
+    any unexpected error is (Contract 7), and the same rule covers her event: nothing ahead will read
+    it back, so it comes off again first, or the notice names it."""
+    names = (REQUEST, OFFERED)
+    ERROR = "Held: an unexpected error stopped her part way; the error line before this names it."
+
+    def the_read_back_breaks(self):
+        def broken(run, e, bid, slot):
+            raise RuntimeError("a bug in the read-back")
+        return mock.patch.object(loop._Run, "readback", broken)
+
+    def error_steps(self, s):
+        return [l["payload"]["step"] for l in receipts.read_lines(s.receipts_path) if l["kind"] == "error"]
+
+    def test_her_event_comes_off_again_and_the_message_is_held_as_the_error_it_was(self):
+        with self.the_read_back_breaks():
+            s = self.run_once()
+        self.assertEqual(self.error_steps(s), ["handle"])
+        self.assertEqual(self.calendar_calls(s, "priya")[2:],
+                         [("calendar_create", 1, "ok"), ("calendar_delete", 1, "ok"), ("calendar_get", 1, "ok")])
+        self.assertEqual(self.gate_checks(s, "priya"), ["calendar_create", "calendar_delete", "send_hold_notice"])
+        self.assertEqual(self.events(), [])
+        self.assertEqual(self.booking()[1], "withdrawn")
+        self.assertEqual(self.closing(s, "priya"), ["hold:internal_error"])
+        self.assertEqual(self.mailed(PRIYA), [])
+        self.assert_the_owner_is_told("not something I handle, or I wasn't sure")
+        self.assert_held(s, "priya", "internal_error", self.ERROR, retried=False, errors=1)
+        self.assert_the_next_email_is_handled(s)
+
+    def test_a_delete_the_calendar_refuses_then_is_held_with_the_notice_that_names_her_event(self):
+        with self.the_read_back_breaks(), fails("delete"):
+            s = self.run_once()
+        self.assertEqual(self.error_steps(s), ["handle"])
+        self.assertEqual(len(self.events()), 1, self.events())
+        self.assert_her_event_may_be_there(s, "priya")
+        self.assert_held(s, "priya", "event_unconfirmed", UNCONFIRMED, errors=1)
+        self.assert_the_next_email_is_handled(s)
+
+    def test_a_second_error_while_taking_it_off_still_names_her_event(self):
+        def broken(run, e, bid):
+            raise RuntimeError("a bug in the removal")
+
+        with reads_fail(3, 4), mock.patch.object(loop._Run, "remove", broken):
+            s = self.run_once()
+        # the read-back could not be finished, her removal broke, and the try after that broke too
+        self.assertEqual(self.error_steps(s), ["handle", "handle"])
+        self.assertEqual(len(self.events()), 1, self.events())
+        self.assert_her_event_may_be_there(s, "priya")
+        self.assert_held(s, "priya", "event_unconfirmed", UNCONFIRMED, errors=2)
+        self.assert_the_next_email_is_handled(s)
+
+    def test_an_error_inside_her_write_once_it_landed_takes_her_event_off_again(self):
+        real = sandbox_mod.SandboxCalendar.create_only
+
+        def lands_then_breaks(cal, booking_id, ics_bytes):
+            real(cal, booking_id, ics_bytes)
+            raise RuntimeError("a bug in the adapter")
+
+        with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", lands_then_breaks):
+            s = self.run_once()
+        self.assertEqual(self.error_steps(s), ["handle"])
+        self.assertEqual(self.events(), [])
+        self.assertEqual(self.booking()[1], "withdrawn")
+        self.assertEqual(self.closing(s, "priya"), ["hold:internal_error"])
+        self.assertEqual(self.mailed(PRIYA), [])
+        self.assert_held(s, "priya", "internal_error", self.ERROR, retried=False, errors=1)
+
+    def test_an_error_before_any_write_is_held_as_before_with_nothing_asked_of_the_calendar_again(self):
+        def broken(run, e, bid, event):
+            raise RuntimeError("a bug before the write")
+
+        with mock.patch.object(loop._Run, "create", broken):
+            s = self.run_once()
+        self.assertEqual(self.error_steps(s), ["handle"])
+        self.assertEqual(self.calendar_calls(s, "priya"), [("calendar_query", 1, "ok"), ("calendar_query", 1, "ok")])
+        self.assertEqual(self.events(), [])
+        self.assertEqual(self.booking()[1], "intent")
+        self.assertEqual(self.closing(s, "priya"), ["hold:internal_error"])
+        self.assert_held(s, "priya", "internal_error", self.ERROR, retried=False, errors=1)
+
+
 class AKillPartWay(CalendarDown):
     """Ruling 8: a kill once her write is on its way, then a run on the same ledger. Her booking is
     looked up by its ID first, never made twice, and never left standing unsaid: when that lookup
@@ -543,6 +625,26 @@ class AKillPartWay(CalendarDown):
         self.assertEqual(self.mailed(PRIYA), [])
         self.assert_the_owner_is_told()
         self.assert_held(s2, "priya", "calendar_down", "Held: the calendar didn't answer twice.", recovered=True)
+
+    def test_killed_after_her_write_an_error_at_the_restart_before_anything_is_read_takes_it_off(self):
+        def broken(run, e):
+            raise RuntimeError("a bug in the classifier")
+
+        breaks = mock.patch.object(loop._Run, "classify", broken)
+
+        def between():
+            self.state_is("written")()
+            breaks.start()
+            self.addCleanup(breaks.stop)
+
+        s2 = self.crash_then_run(loop._Run, "readback", lambda *a, **k: True, between=between)
+        # no facts were worked out for this reading, and the gate still passes her own delete (G14)
+        self.assertEqual(self.gate_checks(s2, "priya"), ["calendar_delete", "send_hold_notice"])
+        self.assertEqual(self.events(), [])
+        self.assertEqual(self.booking()[1], "withdrawn")
+        self.assertEqual(self.closing(s2, "priya"), ["hold:internal_error"])
+        self.assertEqual(self.mailed(PRIYA), [])
+        self.assert_the_owner_is_told("not something I handle, or I wasn't sure")
 
     def test_killed_after_her_write_with_the_calendar_down_at_the_restart_the_notice_names_her_event(self):
         s2 = self.crash_then_run(loop._Run, "readback", lambda *a, **k: True,

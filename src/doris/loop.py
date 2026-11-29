@@ -1124,6 +1124,7 @@ class _Run:
         if e.in_ledger:
             self.ledger.set_message_status(e.key, "processing")
         self.arm(e)
+        f = None
         try:
             answer = self.classify(e)
             f = self.facts(e, answer)
@@ -1132,13 +1133,39 @@ class _Run:
             raise
         except _CalendarDown as down:
             if not e.closed:
-                self.hold_code(e, down.code)
+                self.hold_stopped(e, f, down.code)
         except Exception as exc:            # Contract 7: a bug holds this one message, loudly; the run goes on
             self.error(e, "handle", exc)
             if not e.closed:
-                self.hold_code(e, "hold.internal_error")
+                self.hold_stopped(e, f, "hold.internal_error")
         finally:
             self.disarm()
+
+    def hold_stopped(self, e, f, code):
+        """A failure no step of hers caught has stopped this message part way: it is held with
+        `code` (Contract 7). When its own event is written and nothing has confirmed it (her ledger:
+        written or unconfirmed), nothing ahead will read it back, so first it comes off again or
+        the notice names it, exactly as after a read-back that confirmed nothing (take_back,
+        decision 153). If that fails as well, the error is written down and the hold still goes
+        out: the one whose notice says her event may be on the calendar."""
+        own = None
+        try:
+            key = ledger_mod.norm_id(e.key)
+            own = next((b for b in self.ledger.bookings_for_thread(e.thread)
+                        if ledger_mod.norm_id(b["message_key"]) == key
+                        and b["state"] in ("written", "unconfirmed")), None)
+            if own is not None:
+                return self.take_back(e, f, own["booking_id"], own["slot"], code,
+                                      moves=self.moved_by(e, own["booking_id"]))
+        except (Halted, Refused):
+            raise
+        except Exception as exc:            # the removal broke too: say so, and still hold
+            self.error(e, "handle", exc)
+        if e.closed:
+            return None
+        if own is not None and self.ledger.booking(own["booking_id"])["state"] in ("written", "unconfirmed"):
+            return self.hold_unconfirmed(e, f, own["booking_id"])
+        return self.hold_code(e, code)
 
     def classify(self, e):
         seq = self.called("model", target=self.model_target, subject=e.subject, source=self.cfg.model_source)
@@ -1821,7 +1848,8 @@ class _Run:
         A write that got no answer is looked up by her booking ID, never retried blind: found, it is
         written. When she gives up with such a write still unaccounted for (not found, or the
         lookup itself failed twice), it may yet land or already has: her ledger says unconfirmed,
-        and the hold is the one whose notice says her event may still be on the calendar."""
+        and the hold is the one whose notice says her event may still be on the calendar. An
+        unexpected error in here is treated the same way: unconfirmed, then raised on."""
         unanswered = False
         try:
             for attempt in (1, 2):
@@ -1854,6 +1882,11 @@ class _Run:
                 raise                       # refused both times: the calendar said no, nothing was written
             self.ledger.set_booking_state(bid, "unconfirmed")
             raise _CalendarDown(EVENT_UNCONFIRMED)
+        except (Halted, Refused):
+            raise
+        except Exception:                   # a bug with her write on its way: it may have landed
+            self.ledger.set_booking_state(bid, "unconfirmed")
+            raise                           # handle() holds the message and takes the event off (hold_stopped)
 
     def readback(self, e, bid, slot):
         """Her event fetched back and matched, and the span re-read: (her event, anything else overlapping)."""
