@@ -465,6 +465,29 @@ class NoticeSlotsTest(unittest.TestCase):
         self.assertEqual(traps.find_tokens(body), [])
         self.assertEqual(traps.find_tokens(raw.decode("latin-1")), [])
 
+    def test_a_display_name_the_gate_would_refuse_never_costs_the_notice(self):
+        """No screen reads a display name. One that reads as a card number had the gate refuse the
+        whole notice (G17: nothing sensitive leaves), and nothing else tells the owner of a hold
+        before five. Such a name is no name: the address stands in, as for a sender with none."""
+        from doris import gate, sensitive
+        msg = make_msg(from_name="4111 1111 1111 1111", from_addr="ken@tallyhq.example",
+                       own_text="Can you send the invoice for last month?")
+        slots = holds.notice_slots(msg, "hold.money", utc(2026, 12, 1, 21, 10), [])
+        self.assertEqual((slots["name"], slots["first_name"], slots["address"]),
+                         ("ken@tallyhq.example", "ken", "ken@tallyhq.example"))
+        self.assertIsNone(sensitive.scan_text(templates.render("S1", slots)))
+        self.assertEqual([x for x in gate._strings(slots) if sensitive.scan_text(x) is not None], [])
+        self.assertEqual(holds.sender_name("4111 1111 1111 1111", "ken@tallyhq.example"), "ken@tallyhq.example")
+        self.assertEqual(holds.sender_name("4111 1111 1111 1111", ""), "[redacted]")
+
+    def test_an_address_the_gate_would_refuse_shows_as_redacted_and_the_notice_renders(self):
+        from doris import gate, sensitive
+        msg = make_msg(from_name="", from_addr="4111111111111111@x.example", own_text="hi")
+        slots = holds.notice_slots(msg, "hold.no_model", utc(2026, 12, 1, 21, 10), [])
+        self.assertEqual([x for x in gate._strings(slots) if sensitive.scan_text(x) is not None], [])
+        self.assertIsNone(sensitive.scan_text(templates.render("S1", slots)))
+        self.assertNotIn("4111111111111111", templates.render("S1", slots))
+
     def test_an_address_with_no_code_is_shown_as_written(self):
         for addr in ("ken@tallyhq.example", "jsmith2026@x.example", "ana.lopez@mail-01.example"):
             self.assertEqual(holds.shown_address(addr), addr)

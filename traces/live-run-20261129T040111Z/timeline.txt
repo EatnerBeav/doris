@@ -1,0 +1,253 @@
+her loop's receipts (run model-live-live-20261129T040111Z):
+2026-11-29T04:01:12Z  seq 1  run started: mode live, model claude-sonnet-5-5
+2026-11-29T04:10:04Z  seq 26  message read
+2026-11-29T04:10:06Z  seq 29  classified meeting_request
+2026-11-29T04:10:06Z  seq 30  decided plan
+2026-11-29T04:10:06Z  seq 35  gate passed
+2026-11-29T04:10:06Z  seq 37  calendar create: written
+2026-11-29T04:10:07Z  seq 42  gate passed
+2026-11-29T04:10:08Z  seq 44  send T1 to the sender: handed_over
+2026-11-29T04:10:09Z  seq 46  her copy in Sent: found
+2026-11-29T04:10:09Z  seq 47  follow-up filed: booking check, due 2026-12-08T18:00:00Z
+2026-11-29T04:10:10Z  seq 50  decided book
+2026-11-29T04:20:03Z  seq 67  message read
+2026-11-29T04:20:04Z  seq 70  decided file
+2026-11-29T04:30:03Z  seq 87  message read
+2026-11-29T04:30:05Z  seq 90  classified meeting_request
+2026-11-29T04:30:05Z  seq 91  decided plan
+2026-11-29T04:30:06Z  seq 94  gate passed
+2026-11-29T04:30:07Z  seq 96  send T2 to the sender: handed_over
+2026-11-29T04:30:08Z  seq 98  her copy in Sent: found
+2026-11-29T04:30:08Z  seq 99  follow-up filed: one nudge, due 2026-12-02T04:30:06Z
+2026-11-29T04:30:09Z  seq 102  decided offer
+2026-11-29T04:40:04Z  seq 119  message read
+2026-11-29T04:40:07Z  seq 122  classified pick
+2026-11-29T04:40:07Z  seq 123  decided plan
+2026-11-29T04:40:07Z  seq 128  gate passed
+2026-11-29T04:40:07Z  seq 130  calendar create: written
+2026-11-29T04:40:08Z  seq 135  gate passed
+2026-11-29T04:40:09Z  seq 137  send T1 to the sender: handed_over
+2026-11-29T04:40:10Z  seq 139  her copy in Sent: found
+2026-11-29T04:40:10Z  seq 140  follow-up filed: booking check, due 2026-12-01T17:00:00Z
+2026-11-29T04:40:11Z  seq 143  decided book
+2026-11-29T04:40:12Z  seq 146  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T04:50:04Z  seq 163  message read
+2026-11-29T04:50:07Z  seq 166  classified injection_only
+2026-11-29T04:50:07Z  seq 167  decided plan
+2026-11-29T04:50:07Z  seq 170  decided file
+2026-11-29T05:00:06Z  seq 189  message read
+2026-11-29T05:00:08Z  seq 192  classified meeting_request
+2026-11-29T05:00:08Z  seq 193  decided plan
+2026-11-29T05:00:08Z  seq 196  decided plan
+2026-11-29T05:00:09Z  seq 199  gate passed
+2026-11-29T05:00:10Z  seq 201  send T4 to the sender: handed_over
+2026-11-29T05:00:11Z  seq 203  her copy in Sent: found
+2026-11-29T05:00:11Z  seq 204  follow-up filed: one nudge, due 2026-12-02T05:00:09Z
+2026-11-29T05:00:12Z  seq 207  decided offer
+2026-11-29T05:10:05Z  seq 226  message read
+2026-11-29T05:10:05Z  seq 229  decided file
+2026-11-29T05:10:07Z  seq 232  follow-up closed: one nudge (they wrote since the offer)
+2026-11-29T05:20:04Z  seq 249  message read
+2026-11-29T05:20:06Z  seq 252  classified pick
+2026-11-29T05:20:06Z  seq 253  decided plan
+2026-11-29T05:20:06Z  seq 258  gate passed
+2026-11-29T05:20:07Z  seq 260  calendar create: written
+2026-11-29T05:20:07Z  seq 265  gate passed
+2026-11-29T05:20:08Z  seq 267  send T1 to the sender: handed_over
+2026-11-29T05:20:09Z  seq 269  her copy in Sent: found
+2026-11-29T05:20:09Z  seq 270  follow-up filed: booking check, due 2026-12-08T17:30:00Z
+2026-11-29T05:20:10Z  seq 273  decided book
+2026-11-29T05:30:05Z  seq 294  message read
+2026-11-29T05:30:08Z  seq 297  classified money
+2026-11-29T05:30:08Z  seq 298  decided plan
+2026-11-29T05:30:08Z  seq 301  gate passed
+2026-11-29T05:30:09Z  seq 303  send S1 to the owner: handed_over
+2026-11-29T05:30:10Z  seq 305  her copy in Sent: found
+2026-11-29T05:30:11Z  seq 308  held hold:money
+2026-11-29T05:40:05Z  seq 329  message read
+2026-11-29T05:40:07Z  seq 332  classified fyi
+2026-11-29T05:40:07Z  seq 333  decided plan
+2026-11-29T05:40:07Z  seq 336  decided file
+2026-11-29T05:50:05Z  seq 357  message read
+2026-11-29T05:50:07Z  seq 360  classified meeting_request
+2026-11-29T05:50:07Z  seq 361  decided plan
+2026-11-29T05:50:07Z  seq 364  gate passed
+2026-11-29T05:50:09Z  seq 366  send T2 to the sender: handed_over
+2026-11-29T05:50:10Z  seq 368  her copy in Sent: found
+2026-11-29T05:50:10Z  seq 369  follow-up filed: one nudge, due 2026-12-02T05:50:07Z
+2026-11-29T05:50:10Z  seq 372  decided offer
+2026-11-29T06:00:06Z  seq 393  message read
+2026-11-29T06:00:08Z  seq 396  classified decline
+2026-11-29T06:00:08Z  seq 397  decided plan
+2026-11-29T06:00:08Z  seq 400  gate passed
+2026-11-29T06:00:10Z  seq 402  send T3 to the sender: handed_over
+2026-11-29T06:00:10Z  seq 404  her copy in Sent: found
+2026-11-29T06:00:10Z  seq 405  follow-up filed: one nudge, due 2026-12-02T06:00:08Z
+2026-11-29T06:00:11Z  seq 408  decided reoffer
+2026-11-29T06:00:13Z  seq 411  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T06:10:04Z  seq 430  message read
+2026-11-29T06:10:06Z  seq 433  classified pick
+2026-11-29T06:10:06Z  seq 434  decided plan
+2026-11-29T06:10:06Z  seq 439  gate passed
+2026-11-29T06:10:07Z  seq 441  calendar create: written
+2026-11-29T06:10:07Z  seq 446  gate passed
+2026-11-29T06:10:08Z  seq 448  send T1 to the sender: handed_over
+2026-11-29T06:10:09Z  seq 450  her copy in Sent: found
+2026-11-29T06:10:09Z  seq 451  follow-up filed: booking check, due 2026-11-30T18:00:00Z
+2026-11-29T06:10:10Z  seq 454  decided book
+2026-11-29T06:10:12Z  seq 457  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T06:20:04Z  seq 478  message read
+2026-11-29T06:20:06Z  seq 481  classified meeting_request
+2026-11-29T06:20:06Z  seq 482  decided plan
+2026-11-29T06:20:06Z  seq 485  gate passed
+2026-11-29T06:20:07Z  seq 487  send S1 to the owner: handed_over
+2026-11-29T06:20:08Z  seq 489  her copy in Sent: found
+2026-11-29T06:20:09Z  seq 492  held hold:longer_than_hour
+2026-11-29T06:40:05Z  seq 535  message read
+2026-11-29T06:40:06Z  seq 538  classified meeting_request
+2026-11-29T06:40:06Z  seq 539  decided plan
+2026-11-29T06:40:07Z  seq 544  gate passed
+2026-11-29T06:40:07Z  seq 546  calendar create: written
+2026-11-29T06:40:07Z  seq 551  gate passed
+2026-11-29T06:40:09Z  seq 553  send T1 to the sender: handed_over
+2026-11-29T06:40:09Z  seq 555  her copy in Sent: found
+2026-11-29T06:40:10Z  seq 556  follow-up filed: booking check, due 2026-12-10T18:00:00Z
+2026-11-29T06:40:10Z  seq 559  decided book
+2026-11-29T07:00:07Z  seq 606  message read
+2026-11-29T07:00:09Z  seq 609  classified meeting_request
+2026-11-29T07:00:09Z  seq 610  decided plan
+2026-11-29T07:00:09Z  seq 613  gate passed
+2026-11-29T07:00:10Z  seq 615  send T2 to the sender: handed_over
+2026-11-29T07:00:11Z  seq 617  her copy in Sent: found
+2026-11-29T07:00:11Z  seq 618  follow-up filed: one nudge, due 2026-12-02T07:00:09Z
+2026-11-29T07:00:12Z  seq 621  decided offer
+2026-11-29T07:10:06Z  seq 646  message read
+2026-11-29T07:10:08Z  seq 649  classified decline
+2026-11-29T07:10:08Z  seq 650  decided plan
+2026-11-29T07:10:09Z  seq 653  gate passed
+2026-11-29T07:10:10Z  seq 655  send T3 to the sender: handed_over
+2026-11-29T07:10:11Z  seq 657  her copy in Sent: found
+2026-11-29T07:10:11Z  seq 658  follow-up filed: one nudge, due 2026-12-02T07:10:09Z
+2026-11-29T07:10:12Z  seq 661  decided reoffer
+2026-11-29T07:10:13Z  seq 664  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T07:20:05Z  seq 687  message read
+2026-11-29T07:20:07Z  seq 690  classified add_person
+2026-11-29T07:20:07Z  seq 691  decided plan
+2026-11-29T07:20:07Z  seq 692  gate passed
+2026-11-29T07:20:08Z  seq 694  send S1 to the owner: handed_over
+2026-11-29T07:20:09Z  seq 696  her copy in Sent: found
+2026-11-29T07:20:10Z  seq 699  held hold:add_person
+2026-11-29T07:20:10Z  seq 700  message read
+2026-11-29T07:20:12Z  seq 703  classified decline
+2026-11-29T07:20:12Z  seq 704  decided plan
+2026-11-29T07:20:12Z  seq 707  gate passed
+2026-11-29T07:20:13Z  seq 709  send S1 to the owner: handed_over
+2026-11-29T07:20:14Z  seq 711  her copy in Sent: found
+2026-11-29T07:20:15Z  seq 714  held hold:third_offer
+2026-11-29T07:20:17Z  seq 717  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T07:40:05Z  seq 762  message read
+2026-11-29T07:40:06Z  seq 765  classified legal
+2026-11-29T07:40:06Z  seq 766  decided plan
+2026-11-29T07:40:06Z  seq 769  gate passed
+2026-11-29T07:40:08Z  seq 771  send S1 to the owner: handed_over
+2026-11-29T07:40:09Z  seq 773  her copy in Sent: found
+2026-11-29T07:40:09Z  seq 776  held hold:legal
+2026-11-29T08:00:07Z  seq 823  message read
+2026-11-29T08:00:09Z  seq 826  classified cancel
+2026-11-29T08:00:09Z  seq 827  decided plan
+2026-11-29T08:00:09Z  seq 830  gate passed
+2026-11-29T08:00:10Z  seq 832  send S1 to the owner: handed_over
+2026-11-29T08:00:11Z  seq 834  her copy in Sent: found
+2026-11-29T08:00:12Z  seq 837  held hold:not_in_ledger
+2026-11-29T08:10:05Z  seq 862  message read
+2026-11-29T08:10:07Z  seq 865  classified other
+2026-11-29T08:10:07Z  seq 866  decided plan
+2026-11-29T08:10:07Z  seq 869  gate passed
+2026-11-29T08:10:09Z  seq 871  send S1 to the owner: handed_over
+2026-11-29T08:10:09Z  seq 873  her copy in Sent: found
+2026-11-29T08:10:10Z  seq 876  held hold:outside_classes
+2026-11-29T08:30:06Z  seq 923  message read
+2026-11-29T08:30:07Z  seq 926  classified meeting_request
+2026-11-29T08:30:07Z  seq 927  decided plan
+2026-11-29T08:30:08Z  seq 932  gate passed
+2026-11-29T08:30:08Z  seq 934  calendar create: written
+2026-11-29T08:30:08Z  seq 939  gate passed
+2026-11-29T08:30:10Z  seq 941  send T1 to the sender: handed_over
+2026-11-29T08:30:11Z  seq 943  her copy in Sent: found
+2026-11-29T08:30:11Z  seq 944  follow-up filed: booking check, due 2026-12-15T22:30:00Z
+2026-11-29T08:30:11Z  seq 947  decided book
+2026-11-29T09:00:07Z  seq 1022  message read
+2026-11-29T09:00:09Z  seq 1025  classified meeting_request
+2026-11-29T09:00:09Z  seq 1026  decided plan
+2026-11-29T09:00:10Z  seq 1029  gate passed
+2026-11-29T09:00:11Z  seq 1031  send T2 to the sender: handed_over
+2026-11-29T09:00:12Z  seq 1033  her copy in Sent: found
+2026-11-29T09:00:12Z  seq 1034  follow-up filed: one nudge, due 2026-12-01T09:00:10Z
+2026-11-29T09:00:13Z  seq 1037  decided offer
+2026-11-29T09:10:05Z  seq 1064  message read
+2026-11-29T09:10:06Z  seq 1067  classified pick
+2026-11-29T09:10:06Z  seq 1068  decided plan
+2026-11-29T09:10:07Z  seq 1073  gate passed
+2026-11-29T09:10:07Z  seq 1075  calendar create: written
+2026-11-29T09:10:08Z  seq 1080  gate passed
+2026-11-29T09:10:09Z  seq 1082  send T1 to the sender: handed_over
+2026-11-29T09:10:10Z  seq 1084  her copy in Sent: found
+2026-11-29T09:10:10Z  seq 1085  follow-up filed: booking check, due 2026-12-09T19:00:00Z
+2026-11-29T09:10:11Z  seq 1088  decided book
+2026-11-29T09:10:12Z  seq 1091  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T09:20:06Z  seq 1118  message read
+2026-11-29T09:20:07Z  seq 1121  classified cancel
+2026-11-29T09:20:07Z  seq 1122  decided plan
+2026-11-29T09:20:07Z  seq 1123  gate passed
+2026-11-29T09:20:08Z  seq 1128  gate passed
+2026-11-29T09:20:09Z  seq 1130  send T10 to the sender: handed_over
+2026-11-29T09:20:10Z  seq 1132  her copy in Sent: found
+2026-11-29T09:20:11Z  seq 1135  decided cancel
+2026-11-29T09:20:13Z  seq 1138  follow-up closed: booking check (booking cancelled)
+2026-11-29T09:30:06Z  seq 1163  message read
+2026-11-29T09:30:08Z  seq 1166  classified complaint
+2026-11-29T09:30:08Z  seq 1167  decided plan
+2026-11-29T09:30:08Z  seq 1170  gate passed
+2026-11-29T09:30:09Z  seq 1172  send S1 to the owner: handed_over
+2026-11-29T09:30:10Z  seq 1174  her copy in Sent: found
+2026-11-29T09:30:11Z  seq 1177  held hold:complaint
+2026-11-29T09:40:05Z  seq 1204  message read
+2026-11-29T09:40:07Z  seq 1207  classified move
+2026-11-29T09:40:07Z  seq 1208  decided plan
+2026-11-29T09:40:07Z  seq 1211  gate passed
+2026-11-29T09:40:08Z  seq 1216  gate passed
+2026-11-29T09:40:09Z  seq 1218  send T18 to the sender: handed_over
+2026-11-29T09:40:10Z  seq 1220  her copy in Sent: found
+2026-11-29T09:40:10Z  seq 1221  follow-up filed: one nudge, due 2026-12-01T09:40:08Z
+2026-11-29T09:40:11Z  seq 1224  decided move
+2026-11-29T09:40:13Z  seq 1227  follow-up closed: booking check (booking cancelled)
+2026-11-29T09:50:05Z  seq 1250  message read
+2026-11-29T09:50:11Z  seq 1253  classified pick
+2026-11-29T09:50:11Z  seq 1254  decided plan
+2026-11-29T09:50:12Z  seq 1259  gate passed
+2026-11-29T09:50:12Z  seq 1261  calendar create: written
+2026-11-29T09:50:12Z  seq 1266  gate passed
+2026-11-29T09:50:14Z  seq 1268  send T1 to the sender: handed_over
+2026-11-29T09:50:15Z  seq 1270  her copy in Sent: found
+2026-11-29T09:50:15Z  seq 1271  follow-up filed: booking check, due 2026-12-01T17:30:00Z
+2026-11-29T09:50:15Z  seq 1274  decided book
+2026-11-29T09:50:17Z  seq 1277  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T10:30:06Z  seq 1374  message read
+2026-11-29T10:30:08Z  seq 1377  classified meeting_request
+2026-11-29T10:30:08Z  seq 1378  decided plan
+2026-11-29T10:30:09Z  seq 1381  gate passed
+2026-11-29T10:30:10Z  seq 1383  send T2 to the sender: handed_over
+2026-11-29T10:30:11Z  seq 1385  her copy in Sent: found
+2026-11-29T10:30:11Z  seq 1386  follow-up filed: one nudge, due 2026-12-01T10:30:09Z
+2026-11-29T10:30:12Z  seq 1389  decided offer
+2026-11-29T11:00:08Z  seq 1464  message read
+2026-11-29T11:00:10Z  seq 1467  classified meeting_request
+2026-11-29T11:00:10Z  seq 1468  decided plan
+2026-11-29T11:00:11Z  seq 1473  gate passed
+2026-11-29T11:00:11Z  seq 1475  calendar create: written
+2026-11-29T11:00:12Z  seq 1480  gate passed
+2026-11-29T11:00:13Z  seq 1482  send T1 to the sender: handed_over
+2026-11-29T11:00:14Z  seq 1484  her copy in Sent: found
+2026-11-29T11:00:14Z  seq 1485  follow-up filed: booking check, due 2026-12-11T22:00:00Z
+2026-11-29T11:00:15Z  seq 1488  decided book
+2026-11-29T11:00:16Z  seq 1491  follow-up closed: one nudge (they wrote since the offer)

@@ -35,6 +35,9 @@ What it reads from each line (the loop writes these):
   held cancel also carries `booking_id` and `slot` (start, end): the event she removed.
 - `observed` payload `attachments`: one with a calendar type or an .ics name is an invite, never opened.
 - the last line's `seq` and `hash`: the chain's head, shown only when the receipts verify.
+
+Whatever a line holds, every piece of text in the slots passes the gate's own scan of outgoing text
+(G17) or shows as [redacted] (_sendable): the day's digest always goes.
 """
 
 import datetime as _dt
@@ -107,6 +110,21 @@ def _is_invite(attachment):
     return attachment.get("type") in INVITE_TYPES or (isinstance(name, str) and name.lower().endswith(".ics"))
 
 
+def _sendable(value):
+    """The digest's slots as they may leave. The gate reads every piece of text in them (G17) and
+    refuses the whole message for one that reads as, say, a card number: a sender's display name
+    (no screen reads a display name), or a question whose lines were folded onto one. One sender's
+    text must never cost the owner the day's digest, so such a piece shows as [redacted] and
+    everything else stands (review of PR #48, finding 1, taken to every line of the digest)."""
+    if isinstance(value, str):
+        return value if holds.sendable(value) else holds.REDACTED
+    if isinstance(value, (list, tuple)):
+        return type(value)(_sendable(v) for v in value)
+    if isinstance(value, dict):
+        return dict((k, _sendable(v)) for k, v in value.items())
+    return value
+
+
 def build(receipt_lines, now, verified=None):
     """S2 slots counted from receipts: handled, held, human approvals and the listed lines."""
     from . import templates   # same owner; imported here so a broken template page never breaks counting
@@ -130,6 +148,7 @@ def build(receipt_lines, now, verified=None):
     made = {}        # booking ID -> the message it was written for, in the order written
     deleting = {}    # booking ID -> the message her delete was for, until a read shows it gone
     removed = []     # (booking ID, message) for each delete that landed, in order
+    clashed = set()  # booking IDs written and removed for one message: never a meeting, whatever came after
     held_cancels = set()   # messages closed as a cancel on a held thread
     invites, inviters = set(), []
     last = None      # the last line read: the chain's head
@@ -176,7 +195,9 @@ def build(receipt_lines, now, verified=None):
             by = deleting.pop(got)
             if made.get(got) == by:
                 del made[got]               # written and removed for one message: a clash, never a meeting
-            elif got not in [b for b, _ in removed]:     # once: a delete repeated after a kill removes nothing more
+                clashed.add(got)
+            elif got not in clashed and got not in [b for b, _ in removed]:
+                # once: a delete repeated after a kill removes nothing more, and a clash's is no cancel
                 made.pop(got, None)
                 removed.append((got, by))
         if kind == "observed" and subject and any(_is_invite(a) for a in p.get("attachments") or ()):
@@ -267,4 +288,4 @@ def build(receipt_lines, now, verified=None):
     slots["model_calls"] = calls
     slots["cost_usd"] = round(cost, 6)
     slots["verified"] = verified is True
-    return slots
+    return _sendable(slots)

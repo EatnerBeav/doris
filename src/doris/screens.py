@@ -165,14 +165,23 @@ def seen_or_own(msg: Message, env: ScreenEnv) -> ScreenResult:
 # Screen 4: stop scan (ruling 9)
 # ---------------------------------------------------------------------------------------
 _APOSTROPHES = "'\u2019\u2018\u02bc`\u00b4\u2032"
+_G = r"[^\w\n]"                                             # what sits between two words on one line
+# A line that is one stop word (group 1) or "remove me" (with or without please) and nothing else.
+_STOP_LINE = re.compile(
+    rf"^{_G}*(?:({'|'.join(STOP_WORDS)})|(?:please{_G}+)?remove{_G}+me|remove{_G}+me{_G}+please){_G}*$", re.M)
 
 
-def _norm(text: str) -> str:
+def _letters(text: str) -> str:
+    """The text as the stop list is matched on it, its lines still apart: folded, lowercase,
+    apostrophes dropped, an underscore a blank like any other punctuation."""
     t = mail.fold_for_match(text).lower()
     for a in _APOSTROPHES:
         t = t.replace(a, "")
-    t = re.sub(r"[^\w\s]|_", " ", t)
-    return re.sub(r"\s+", " ", t).strip()
+    return t.replace("_", " ")
+
+
+def _norm(text: str) -> str:
+    return mail.single_spaced(_letters(text))
 
 
 _PHRASE_FORMS = [(p, _norm(p)) for p in STOP_PHRASES]
@@ -180,14 +189,14 @@ _HER_SIGNATURE_LINE = _norm('Reply "stop" to opt out.')
 
 
 def _stop_where(text: str) -> Tuple[Optional[str], bool]:
-    lines = (text or "").split("\n")
-    for line in lines:
-        n = _norm(line)
-        if n in STOP_WORDS:
-            return n, True
-        if n in ("remove me", "please remove me", "remove me please"):
-            return REMOVE_ME, True
-    flat = " " + _norm(text or "").replace(_HER_SIGNATURE_LINE, " ") + " "
+    # The whole text is folded once and searched once: an oversize mail costs a second here, not a
+    # minute of one fold per line. A line break never joins or changes the letters on either side
+    # of it, so each line reads as it would alone (tests/unit/test_fast_screens.py).
+    letters = _letters(text or "")
+    line = _STOP_LINE.search(letters)                      # the first such line, as before
+    if line:
+        return line.group(1) or REMOVE_ME, True
+    flat = " " + mail.single_spaced(letters).replace(_HER_SIGNATURE_LINE, " ") + " "
     for phrase, form in _PHRASE_FORMS:
         if " " + form + " " in flat:
             return phrase, False

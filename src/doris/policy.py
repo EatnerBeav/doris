@@ -382,7 +382,10 @@ def _held_cancel(f, cls):
     else on the mail, an address she never wrote to), and the meeting had not begun when the mail
     reached her, she takes her event off the calendar and sends nothing: the thread stays the
     owner's, the digest tells him, and nobody turns up for a call the prospect cancelled. Removing
-    her own event is the safe direction. None: it is only more mail on a held thread."""
+    her own event is the safe direction. None: it is only more mail on a held thread. The loop
+    looks once more right before the delete (held_cancel: one live booking on the thread, on the
+    calendar in her ledger, not begun by her clock), since nobody hears of this removal until the
+    digest."""
     t = f.thread
     b = t.live_booking
     if f.answer is None or not f.answer.ok or cls != "cancel":
