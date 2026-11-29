@@ -401,7 +401,7 @@ def _detail(row):
 # (templates.redact_values). Every form of the link templates.has_link finds holds "/" or ":" (a live
 # link is https: its path, or with no path its scheme's "://"), or "%" or "&" (an escaped form), so
 # a key made only of the plain characters below is shown as written; any other key, non-ASCII
-# included, is shown by its hash (review of 7e1a9fa, item 2).
+# included, is shown by its hash.
 _PLAIN_KEY = re.compile(r"[A-Za-z0-9.@_+=!#$'*?^`{|}~<>\[\]-]+")
 _RAW_KEY = re.compile(r"sha256:[0-9a-f]{64}")        # mail.message_key of a mail with no Message-ID
 

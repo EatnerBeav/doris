@@ -1,11 +1,11 @@
 """The sandbox adapters: real .eml and .ics files on disk, the same interface and the same
 failure modes as the live adapters. A failure raises; it is never read as empty, free or sent.
 
-Layout (CONTRACTS.md): root/inbox (*.eml, facts.json), root/outbox (her sent mail: <n>-<template>.eml,
+Layout: root/inbox (*.eml, facts.json), root/outbox (her sent mail: <n>-<template>.eml,
 envelope.jsonl, keywords.json), root/calendar (one .ics per event, file name = UID + ".ics"),
 root/clock.txt (the fixture's start instant, ISO UTC).
 
-Faults (tests-and-judge-hours.md A.4) are armed per message with arm(name, **params) and cleared
+Faults are armed per message with arm(name, **params) and cleared
 with disarm(). Every exception a fault causes carries staged=True and fault=<name>; after each
 call, last_call_fault names the fault that touched it (None when none did), and fault_log keeps
 (call, fault) pairs, so receipts can label each one staged.

@@ -516,7 +516,7 @@ def supervise(mode, state, name, run_dir, config, say=None):
 def worker(argv):
     """The child the kill switch watches: one run from its config file. Exit 0 done, 1 the run
     failed (a finite run's inbox could not be read, or the chain failed its own check; a run until
-    stopped never ends on failed reads: decision 89), 3 another Doris
+    stopped never ends on failed reads), 3 another Doris
     holds the ledger, 4 halted (the parent writes that line; when her supervisor is gone, she has
     written it herself). Under run_supervised her stdin is her lifeline to it (supervisor.Lifeline).
     A live worker's lines also go to terminal.log beside its config, for the run's trace."""
