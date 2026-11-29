@@ -138,6 +138,11 @@ class RecordedAnswers(Isolated):
         (run,) = self.runs()
         s = summary_of(os.path.join(run, "receipts.jsonl"))
         self.assertEqual((s["handled"], s["held"]), (13, 3))
+        # nine answers were replayed; the tenth email had none, so nothing ran for it and it is not a call
+        self.assertEqual(s["model_calls"], 9)
+        # the story's line; the worker's own Done line is not in this capture, and prints the summary above
+        self.assertEqual(out.count("Model calls 9, cost $"), 1, out)
+        self.assertNotIn("Model calls 10", out)
         said = [l for l in out.splitlines() if "had no recorded answer" in l]
         self.assertEqual(len(said), 1, out)                                 # said once
         after_story = out.partition("See for yourself:")[2].partition(".\n")[2]

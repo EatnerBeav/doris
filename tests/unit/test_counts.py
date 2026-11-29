@@ -319,6 +319,21 @@ class EveryDemoEmailDeliveredTwice(unittest.TestCase):
         self.assertIn(" 14 repeats of mail she already had were dropped.",
                       story.build(self.twice["lines"])["headline"])
 
+    def test_the_closing_line_the_digest_and_the_story_state_the_same_totals(self):
+        """What a judge compared on one screen: "Done: 13 handled, 2 held", the digest's "Handled 13, held
+        2" and the story's "13 handled by her ... 2 held for Shane", with a copy of every email in the inbox."""
+        for day in (self.plain, self.twice):
+            s = day["summary"]
+            self.assertEqual((s.handled, s.held, s.human_approvals, s.model_calls), (13, 2, 0, 9))
+            (closing,) = [l["payload"] for l in day["lines"] if l["kind"] == "summary"]
+            self.assertEqual((closing["handled"], closing["held"], closing["human_approvals"],
+                              closing["model_calls"]), (13, 2, 0, 9))
+            (sent,) = [l["payload"]["slots"] for l in day["lines"] if l["kind"] == "called"
+                       and l["payload"].get("call") == "send" and l["payload"].get("target") == "S2"]
+            self.assertEqual((sent["handled"], sent["held"], sent["approvals"]), (13, 2, 0))
+            self.assertIn("\"Handled 13, held 2, human approvals 0.\"", story.build(day["lines"])["digest"])
+            self.assertEqual(loop.count_outcomes(day["lines"]), {"handled": 13, "held": 2, "human_approvals": 0})
+
     def test_the_story_tells_the_same_day_with_or_without_the_copies(self):
         plain, twice = story.build(self.plain["lines"]), story.build(self.twice["lines"])
         for part in ("needs", "calendar", "threads", "waiting", "cost"):
