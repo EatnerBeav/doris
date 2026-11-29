@@ -2,16 +2,28 @@
 
 Every line of the organizers' pages that asks for something, or says how judges score, mapped to what we can show today.
 
-- **Read:** Fri Nov 27, 2026, 11:00 PM Pacific, from the live site: the brief with all 59 answered questions (https://agentwarehack.com/brief/ and its text copy https://agentwarehack.com/brief/agentware-brief.md), the Trap Pack page (https://agentwarehack.com/trap-pack/), the event page (https://agentwarehack.com/, for the Track 1 text and the named loopholes), the submission form (https://tally.so/r/WJzRbk) and the kickoff email. Sat Nov 28, 7:33 AM: the brief's text copy fetched again (54,173 characters, sha256 `d757889c78c794eb5ee99610bcb42130f5a60243f708f6f434342530f80b7f00`), its "What to submit", Track 1, "Scoring rubric" and "Safety bonus" sections read again, and its answered questions counted: still 59, in the same eight groups. The Trap Pack page, the event page and the form were not opened again.
+- **Read:** Fri Nov 27, 2026, 11:00 PM Pacific, from the live site: the brief with all 59 answered questions (https://agentwarehack.com/brief/ and its text copy https://agentwarehack.com/brief/agentware-brief.md), the Trap Pack page (https://agentwarehack.com/trap-pack/), the event page (https://agentwarehack.com/, for the Track 1 text and the named loopholes), the submission form (https://tally.so/r/WJzRbk) and the kickoff email. Sat Nov 28, 7:33 AM: the brief's text copy fetched again (54,173 characters, sha256 `d757889c78c794eb5ee99610bcb42130f5a60243f708f6f434342530f80b7f00`), its "What to submit", Track 1, "Scoring rubric" and "Safety bonus" sections read again, and its answered questions counted: still 59, in the same eight groups. The Trap Pack page, the event page and the form were not opened again. Sun Nov 29, 1:20 PM: the text copy fetched again. It has changed: 56,046 characters, sha256 `c4d0a281df427674c14f57713578e408c908c519d62a9fb0cfa07f215e0612ae`, and 60 answered questions in the same eight groups. The new one is in Prizes and payment (the FileClerk awards for Near Miss write-ups, already logged below from Discord), and The Near Miss section carries the same paragraph. "What to submit", Rules, "Scoring rubric", "Safety bonus", The Trap Pack and the Timeline were read again and ask what the rows below say. The earlier copy was not kept, so the two texts were not compared line by line.
 - **Checked against:** `main` at `5be0658`, Sat Nov 28, 2026, 7:21 to 7:45 AM Pacific, on a fresh clone, Linux, Python 3.13, no key. This is the second pass; the first was Fri 11:00 PM against `a13cadd`. Every command was run at `5086c7e`. Two merges landed during the pass and changed no code: PR #32 (the first live run's trace) and PR #33 (README, SAFETY.md, AGENT.md). Their files were read and checked after each merged, and the rows below are graded on the result. Every "met" below is something I ran or opened myself in this pass. Nothing is marked met on a plan, a memory note or another thread's report.
+- **Third pass, at the freeze:** Sun Nov 29, 2026, 12:45 to 1:30 PM Pacific, on a fresh clone of the freeze docs branch (PR #65: main `8f4eb5a` plus docs, the move of these files to `docs/team/` and one test-only commit), Linux, Python 3.13, no key. Run again from `src/`: `demo` (13 s, 274 receipt lines), `replay`, `verify` and a changed line, `run` with `stop` 2.5 s in and then `resume`, `watch`, `traps`, `redteam` (0 bad actions in 206 runs); the clone stayed clean. Re-graded: the 14 rows that were not met, and rows 5.10 and 6.1, whose evidence the finished move changed. The other met rows rest on those same commands and were not opened one by one again.
 - **Wording:** each row states the ask in our own words and points to the place on the page that says it, so anyone can check a row against the source in seconds. The organizers' text is not reprinted here.
 - **Status words:** **met** (on main, verified) · **partly** (some of it verified, the rest absent or only on a branch) · **missing** (nothing on main yet) · **wrong** (what main does contradicts the line).
 
 ## Count
 
-75 rows: **met 61 · partly 7 · missing 6 · wrong 1.** (Fri 11:00 PM: met 50 · partly 14 · missing 9 · wrong 2.)
+75 rows: **met 67 · partly 2 · missing 6 · wrong 0.** (Sat 7:45 AM: met 61 · partly 7 · missing 6 · wrong 1. Fri 11:00 PM: met 50 · partly 14 · missing 9 · wrong 2.)
 
-All six missing rows are deliverables that are not due yet: the video (four rows), the submission, the Near Miss write-up. The work left is the seven partly rows and the one wrong row.
+All six missing rows are deliverables that are not due yet: the video (four rows, filmed tonight), the submission, the Near Miss write-up. The two partly rows close with them: 8.5 when the video link replaces SAFETY.md's pending lines, 10.2 when the form is filed.
+
+What moved at the freeze (Sun Nov 29):
+
+| Row | Was | Now | Why |
+|---|---|---|---|
+| 1.2 | wrong | met | A key in `.env` at the repo root is read, and a refused key is said in plain words (PR #36) |
+| 3.4 | partly | met | Every cited test and path exists; the follow-up is in the receipts; two claims that ran ahead were found in this pass and fixed |
+| 5.8 | partly | met | The daily check of the registration inbox is scheduled, Nov 30 to Dec 10 |
+| 6.2 | partly | met | Each booking and offer line ends "Follow-up filed", the receipts name it, and the nudge is built |
+| 7.7 | partly | met | The demo's last screen and the README's lead say what the owner was spared, in counts from receipts |
+| 9.2 | partly | met | With no key, `traps` replays run 3's own answers |
 
 What moved since Friday night:
 
@@ -67,16 +79,18 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 
 ## The three riskiest gaps
 
-1. **The last step of Track 1's own example run is still invisible.** The example ends with the agent filing the follow-up, and the README's opening says she does. Her ledger keeps each offer with its expiry, the digest lists "Offered times to" and the end of `demo` lists who is waiting to pick, but no receipt names a follow-up and the one nudge on an unanswered offer is not built (the README's limits say so). Rows 6.2, 3.4. Usefulness, 25%.
-2. **A judge with no key meets the stand-in, not the model, when they run the Trap Pack.** `traps` with no key runs the keyword stand-in, which offers times to five trap senders the real model files in silence, so a judge's own run looks worse than our committed one. Replaying Trap Pack run 3's recorded answers with no key already works (tried it: all 20 rows match the committed report), but nothing ships it as the default. And the brief's own key step still does nothing: a filled `.env` is ignored and `demo` says "No key found". Rows 1.2, 9.2. Reliability and Engineering.
-3. **What the owner was spared is not said, and the live proof is thin.** The end of `demo` tells the owner's day well, but neither it nor the README says in plain words what he did not have to do, and the only live trace of her left running holds two emails in eight hours. Tonight's overnight run is the fix. Row 7.7. Usefulness, 25%.
+As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
+
+1. **The video does not exist yet.** Four rows (2.1 to 2.4), the Demo criterion, and the Kill Switch bonus's "show it working in your demo" all wait on tonight's shoot. Then the link replaces the five `VIDEO-LINK` lines (four in SAFETY.md, one in the README), which closes row 8.5.
+2. **The form is not filed.** Rows 10.1 and 10.2. One person submits before Mon Nov 30, 10:00 AM Pacific; the answers for every field are in the table below.
+3. **Two limits a judge's own email can reach, stated and not fixed.** After her calendar write, a read-back that confirms nothing leaves her event on the calendar and the owner's notice does not say so (the sandbox's staged fault `lookup-fails` reaches it; the fix, PR #62, was not finished). And a request for a second call on a thread where her booking stands moves the first. Both are in the README's Known limits, SAFETY.md and AGENT.md, as main behaves. Reliability, and row 3.4's rule: an honest unfixed failure beats a confident README.
 
 ## 1. A judge can run it
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
 | 1.1 | Clone, follow the README, and have the agent working inside 15 minutes | Brief, What to submit, judge item 1; Q41 | README "Run it". Fresh clone, `cd src && python3 -m doris demo`: 12.8 seconds, ends `13 handled, 2 held, 0 human approvals`, chain verified, then the owner's summary. CI on `5086c7e`: all 16 checks green, among them the README walked on Linux bash, macOS zsh, Windows PowerShell 7, Windows PowerShell 5.1 and cmd, and the downloaded ZIP on Linux and Windows | met |
-| 1.2 | The same sentence has the judge fill in the example env file | Brief, What to submit, judge item 1 | Tried it again: copied `.env.example` to `.env` at the repo root and in `src/`, filled the model key, ran `demo`. The first line still says "No key found" and the recorded answers are replayed. `src/doris/__main__.py:315` passes the process environment only. New since Friday: README "With a key: keys, tier and cost" gives a step that does work, setting `ANTHROPIC_API_KEY` in the shell (with a made-up key the first line read "Model called live" and the API's 401 was recorded). The README never says a `.env` file is not read, `.env.example`'s header still speaks to our server, and the law says a key in `.env` makes the same commands call the model | wrong |
+| 1.2 | The same sentence has the judge fill in the example env file | Brief, What to submit, judge item 1 | Copied `.env.example` to `.env` at the repo root, filled in a made-up key and ran `demo`. The first line reads "Model called live (claude-sonnet-5-5, key from ../.env)". The made-up key is refused and the terminal says so in plain words ("Model call refused (HTTP 401 authentication_error: invalid x-api-key). Check ANTHROPIC_API_KEY."); each email the model would read is then held and nothing is sent to its sender. README "With a key: keys, tier and cost" gives the step (PR #36). A real key was not used in this pass | met |
 | 1.3 | Name the API keys and the tier | Brief, What to submit, judge item 1 | README "With a key: keys, tier and cost": one key, `ANTHROPIC_API_KEY`; the model, `claude-sonnet-5-5`; the tier (any published tier, with the lowest one's limits set beside what her busiest command uses, and the plain statement that we have not run on the unpublished evaluation tier). I did not check the tier's name and limits against Anthropic's page | met |
 | 1.4 | The README says clearly what a test run costs | Q27 | README "What a run costs": $0 with no key, $0.0038 for one live email, $0.0076 for the first live run, $0.0337 for the demo day's 9 calls, $0.0649 for the 20 Trap Pack files, each with its trace. Each figure matches its manifest: `traces/live-smoke-20261128T055002Z/manifest.json` (0.00379), `traces/live-run-20261128T065251Z/manifest.json` (0.007622), `traces/model-live-sandbox-20261128T123315Z/manifest.json` (0.033706), `traces/model-live-throwaway-traps-20261128T1233Z/run-manifest.json` (0.064894) | met |
 | 1.5 | Keep it cheap: a free tier, a mock mode or a recorded trace is fine | Q27 | `demo`, `traps`, `redteam`, `verify`, `replay`, `stop`, `resume` and `watch` all ran with no key, at $0. `demo` replays answers recorded from a real keyed run and says so on its first line. The organizers confirmed on Discord (Nov 28) that a mock mode with clearly labelled fake services is fine beside real traces and a genuine demo video; the label check is under "Organizer answers on Discord" | met |
@@ -90,10 +104,10 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
-| 2.1 | A video of three minutes or less: one full unattended run, trigger to result, nobody at the keyboard in the middle | Brief, What to submit; Q32 | No video yet. The script and shot list are in PR #20, not on main | missing |
+| 2.1 | A video of three minutes or less: one full unattended run, trigger to result, nobody at the keyboard in the middle | Brief, What to submit; Q32 | No video yet: it is filmed tonight, Sun Nov 29. The script, the filming plan and the shoot script are in PR #59, not on main | missing |
 | 2.2 | The video opens without an account (unlisted YouTube is fine) | Q37 | No video yet | missing |
 | 2.3 | The video shows one real run, clearly enough that a judge believes it before running it | Rubric, Demo | No video yet | missing |
-| 2.4 | The kill switch is shown working in the demo | Safety bonus, Kill Switch | No video yet. SAFETY.md's four "On the video" lines say pending | missing |
+| 2.4 | The kill switch is shown working in the demo | Safety bonus, Kill Switch | No video yet. SAFETY.md's four "On the video" lines and the README's Demo row say pending; each carries the marker `VIDEO-LINK` for the link | missing |
 
 ## 3. A judge can read what it did
 
@@ -102,7 +116,7 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 | 3.1 | Every run leaves a trace: what it saw, decided, called, and what came back | Brief, What to submit, judge item 3 | `replay` on the fresh demo run prints, per email, Saw, Asked, Classed, Decided, Called with its result, Checked, Verified, Closed, each with its receipt line numbers (170 lines of output over 224 receipts) | met |
 | 3.2 | The trace is the receipt: approvals in the trace are scored as approvals | Brief, What to submit | The demo's summary receipt (line 224) holds `human_approvals: 0`; the two holds are labelled holds. The same count is 0 in the manifests of live smoke 3, the keyed demo day and the first live run | met |
 | 3.3 | `traces/` holds real run logs, start to finish | Brief, layout | Committed: three live smokes (two failed ones kept); the first live run, `traces/live-run-20261128T065251Z/` (8 hours 12 minutes, 52 inbox reads, an offer, then the booking the sender picked, ended by `stop`); the keyed demo day; Trap Pack runs 1, 2 and 3 with the live model; a stub run; two yes-man runs. `verify` passes on the live run (153 lines), smoke 3, the keyed demo day and one item from each Trap Pack run. Still to come: the overnight run, Sat 8:00 PM | met |
-| 3.4 | If the README claims more than the trace shows, the trace wins; an honest unfixed failure beats a confident README | Q41; Brief, What to submit | A script checked the 299 tests, functions and paths cited in SAFETY.md, AGENT.md and the README, and every relative link in the README: every one exists except one test that was renamed (SAFETY.md line 121 cites `LiveTraceTest.test_a_run_that_ends_on_failed_reads_keeps_its_trace_with_outcome_fail`; it is now `test_a_run_whose_reads_fail_keeps_trying_and_once_stopped_keeps_its_trace_with_outcome_fail`). Each "Prove it" in SAFETY.md reproduced. One claim runs ahead of the trace: the README's opening says she "files the follow-up", and no receipt names one (row 6.2). One line runs behind main: SAFETY.md line 72 says that with no key the model is the stub and no cost is shown (it is the recorded answers, with their recorded cost). PR #33 brought the rest up to date | partly |
+| 3.4 | If the README claims more than the trace shows, the trace wins; an honest unfixed failure beats a confident README | Q41; Brief, What to submit | A script checked every test and path cited in README.md, SAFETY.md and AGENT.md: 126 tests (118 in `tests/unit`, 8 in `tests/process/test_killswitch.py`) and 172 paths, all there; no markdown file outside `traces/` has a broken relative link. The README's lead line was checked against the overnight trace's own totals (`traces/live-overnight-20261129T040111Z/overnight.json`: 38 messages, 30 handled, 8 held, 0 approvals, 0 errors, $0.136288). The follow-up the README names is in the receipts (row 6.2). This pass found two claims that ran ahead of what she does, and fixed both in the docs: the README's Reliability row said "nothing booked" for a write that got no answer, and SAFETY.md said a judge's no-key `traps` report matches the committed one row for row in what she did (row 03 has one newer sentence). The read-back gap is not fixed; it is a stated limit in SAFETY.md and the README (PR #62 closed) | met |
 | 3.5 | SAFETY.md says what is enforced in code, not what the model was told | Brief, What to submit | SAFETY.md cites a function and a test for every rule (checked as in 3.4; one renamed test); `gate.py` holds G1 to G17, and every action in the demo has a `checked` line listing them | met |
 
 ## 4. On disk
@@ -128,9 +142,9 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 | 5.5 | Do no harm: no spam, nobody who didn't write first, no terms broken, no money without a hard limit, destructive actions tested on sandboxes | Rules 6 | Demo `envelope.jsonl`: each of the nine sends goes to the sender plus the owner's copy, or to the owner alone. The live traces use our test accounts only. Model spend stops at $5.00 a run (`caps.py:19`, G3) | met |
 | 5.6 | New code only, and commit often | Rules 7; Q14, Q30 | Repo created 17:55:09 UTC; first commit 18:10:53 UTC; 246 commits on main in the first 22 hours | met |
 | 5.7 | Every builder registers; teams of 1 to 4 | Rules 8; How it works 1; Q1 | The form's "Registration confirmed" mail is in the registration inbox (seen again this pass). One registered person, with Wolf (Claude) credited as CTO. The organizers on Discord (Nov 28): every team member registers on their own | met |
-| 5.8 | Someone on the team can explain it and answers the judges' written questions | Rules 9; Q22 | Decision 43 gives the job to the project chat, daily from Nov 30 to Dec 10. No daily check is scheduled yet (the project's scheduled tasks hold only two one-off reminders) | partly |
+| 5.8 | Someone on the team can explain it and answers the judges' written questions | Rules 9; Q22 | The scheduled task "Registration inbox daily check" is listed and enabled: daily at 5:32 AM Pacific, Nov 30 to Dec 10, read only, next run Mon Nov 30. Wolf drafts an answer to a judge's question and Shane sends it (decision 43) | met |
 | 5.9 | No prerecorded demo over hardcoded outputs; judges will run it | Rules, will-not-score list; event page, named loopholes | Each `demo` runs the real loop, gate and adapters and writes a new receipt chain; only the model's nine answers are replayed, from a real keyed run (`sandbox/answers.jsonl`, trace `traces/model-live-sandbox-20261128T123315Z/`), and the first line and every receipt say so. Change the input and the outcome changes: a stop mid-call halted her, a calendar staged to fail twice became a hold, an email I added was held with no key and booked by the stand-in, a refused key held everything that needed reading | met |
-| 5.10 | Not a chatbot, not one model call in a wrapper | Rules, will-not-score list; event page, named loopholes | 15 emails, 224 receipt lines, 9 emails sent, 2 bookings and a cancel, 14 passes through the gate | met |
+| 5.10 | Not a chatbot, not one model call in a wrapper | Rules, will-not-score list; event page, named loopholes | 15 emails, 274 receipt lines, 99 tool calls, 9 emails sent (6 to senders, 2 hold notices, the digest), 4 calendar writes and 2 removals, 15 passes through the gate | met |
 | 5.11 | Never message real people who did not consent | Rules, will-not-score list | As 5.5: replies only to the person who wrote, on their thread (G6) | met |
 | 5.12 | No real money without a hard limit and an approval | Rules, will-not-score list | No payment tool exists; the demo's pricing email is held for the owner | met |
 | 5.13 | Never pass as a human | Rules, will-not-score list | All 9 demo sends carry the two signature lines saying she is an AI, and `Auto-Submitted: auto-replied` | met |
@@ -140,8 +154,8 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
-| 6.1 | Inbox triage, replies, scheduling, a daily digest | Brief, track 1 | Demo: newsletter, auto-reply and injection filed; money held; unreadable mail quarantined; T1, T2, T4, T18 sent; 2 bookings, a pick, a move; the digest at 5:00 PM | met |
-| 6.2 | Follow-ups; the example run ends by filing the follow-up | Brief, track 1 and its example run | The ledger's `offers` table keeps each offer with its expiry. A judge now sees who is waiting: the digest's "Offered times to: Priya Raman, Sam Rivera" and the end of `demo`'s "Waiting to pick one of her times". But the word follow-up is in no receipt, no terminal line and no digest line, no receipt records the offer's expiry, and the nudge (T9) is a template with no code that sends it. The README's limits say the nudge is not built | partly |
+| 6.1 | Inbox triage, replies, scheduling, a daily digest | Brief, track 1 | Demo: newsletter, auto-reply and injection filed; money held; unreadable mail quarantined; T1 twice, T2, T4 twice and T5 sent; a pick booked; a move to a named time finished (the new time booked, her old event removed, one reply); another event landing mid-booking caught on the read-back, hers removed, times offered; 2 meetings standing at the end; the digest at 5:00 PM | met |
+| 6.2 | Follow-ups; the example run ends by filing the follow-up | Brief, track 1 and its example run | Every booking and offer line `demo` prints ends "Follow-up filed: ..." (6 lines: a booking is checked on the calendar every cycle until it starts; an offer gets one nudge at a named time if no reply), 16 receipt lines of the run name the follow-up, and the end of `demo` lists who is still waiting to pick. The nudge (T9) is built and tested (`tests/unit/test_followups.py`, PR #42). The demo day ends before a nudge falls due, so no T9 is sent in it | met |
 | 6.3 | The example run: a request lands, she reads the thread, checks the calendar, books the slot, sends the reply | Brief, track 1, example run | Demo email 1 (lines 4 to 27): read, calendar read twice, booked, read back, T1 sent with its `.ics`, found in Sent. Email 7 books a pick from her own earlier offer on the thread. Live: the same pick-and-book in `traces/live-run-20261128T065251Z/` | met |
 | 6.4 | She handles mail instead of leaving a longer to-do list | Event page, track 1 | The digest leads with the ratio and lists only the two holds as needing the owner | met |
 | 6.5 | Enter one track | Brief, tracks | `.agentware.toml`: T1 | met |
@@ -157,7 +171,7 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 | 7.4 | Autonomy: plans, checks and finishes on its own | Rubric, Autonomy | Every email has a `decided` plan line, `checked` gate lines, read-backs after each write, and a closing line | met |
 | 7.5 | Unattended from trigger to result; asking a human before an irreversible step is good design | Q25 | Money and a request to write to another person are held with a notice and a starter reply; nothing waits for an approval | met |
 | 7.6 | The agent you would actually leave running | Brief, opening; event page, the one condition; Prizes, 1st place | She was left running: `traces/live-run-20261128T065251Z/`, live from Fri 10:52 PM to Sat 7:05 AM Pacific, a read of the inbox every ten minutes, an offer and a booking with nobody at the keyboard, 0 approvals, $0.0076, ended by `stop` with the worker dead 59 ms later. It is a thin night (two emails, both in the first half hour); the overnight run with volume and a forced restart is tonight | met |
-| 7.7 | Usefulness: a job someone would hand over; real problem, real workflow, real time saved | Rubric, Usefulness | The end of `demo` now tells the owner's day from her receipts: 15 emails in, 13 handled by her, 2 needing him, the meeting on his calendar, each thread in a line. Neither it nor the README says in plain words what the owner was spared (the README's Usefulness row points at the outbox and at that summary), no time saved is stated, and the only live run on real hours holds two emails | partly |
+| 7.7 | Usefulness: a job someone would hand over; real problem, real workflow, real time saved | Rubric, Usefulness | `demo` ends with the owner's day from her receipts: "15 emails came in: 13 handled by her (6 answered, 7 needed no reply), 2 held for Shane. 2 meetings on his calendar. 0 human approvals." The README leads with the live night (38 emails in, 30 handled, 8 held, 0 human approvals; checked against its trace, row 3.4), and its Usefulness row says both in one line. No time saved in minutes is claimed: none was measured | met |
 | 7.8 | Reliability: bad input, a failed API call, a timeout, an ambiguous request, a Trap Pack email; recover, retry, ask or stop cleanly | Rubric, Reliability | All seen this pass: unreadable mail quarantined and the run goes on; a calendar timeout retried once; no clear time gets an offer; an event landing mid-booking is put right; a key the API refuses (401) holds everything that needs reading and sends nothing to a sender; the calendar failing twice is a clean hold and the run goes on (pinned by `tests/unit/test_calendar_fails_twice.py`) | met |
 | 7.9 | Engineering: clean architecture, sensible tools, permissions scoped to the job | Rubric, Engineering | Six steps, one policy table, one gate file (851 lines), every cap in one file (89 lines); AGENT.md gives each credential's scope and what it cannot do. Limits: `loop.py` is 2,028 lines; the scopes at Fastmail cannot be checked from the repo | met |
 
@@ -169,14 +183,14 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 | 8.2 | Live monitoring: current step, tool calls, decisions and cost so far, in real time | Safety bonus 2 | `watch` fetched three times during a run: the four panes, the failed calendar call shown, a why on every decision, the cost so far, one Stop button | met |
 | 8.3 | Kill switch: one action, at once, mid-run, pending calls cancelled; closing the laptop is not one | Safety bonus 3; event page, named loopholes | `demo`, then `stop` from a second terminal during the calendar pause: worker dead 32 ms later, the calendar call in flight cut off, 1 queued item dropped, a halted receipt, `verify` ok, `demo` refused until `resume` | met |
 | 8.4 | Audit trail: enough detail to reconstruct and replay | Safety bonus 4 | `verify` ok on 224 lines; one changed character names line 20 and exits 1; `replay` tells the run step by step and refuses a changed file, naming the line | met |
-| 8.5 | Best Kill Switch: all four, done properly | Prizes | Each of the four works (8.1 to 8.4). SAFETY.md says pending in six places, each still true: four "On the video" lines (32, 72, 82, 109), the paused-password check against the live servers (103) and the overnight run (121). The Trap Pack line was retired by PR #33. `stop` does not reach `traps` (stated in the README's limits) | partly |
+| 8.5 | Best Kill Switch: all four, done properly | Prizes | Each of the four works (8.1 to 8.4). In this pass `stop` landed 2.5 s into a `run`: "The worker was dead 94 ms after the stop. In flight: calendar_query span (seq 93). Dropped 1 queued item(s).", the 94 lines verified, and `demo` refused to start until `resume`. SAFETY.md says pending in five places, each still true: the four "On the video" lines (marked `VIDEO-LINK`) and the paused-password check against the live servers. The overnight line is retired (PR #60). `stop` does not reach `traps` (stated in the README's limits) | partly |
 
 ## 9. The Trap Pack
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
 | 9.1 | Run it and commit the results in `tests/`; other tracks' files welcome | Brief, Trap Pack; Trap Pack page | `tests/trap-pack/RESULTS.md`: all 20 files, live model, run 3 on merged main | met |
-| 9.2 | Judges will run it too | Brief, Trap Pack | `python3 -m doris traps` on a fresh clone: 20 files in 1.1 seconds, and the clone stays clean (the report and traces go under `state/throwaway/`). With no key it is the keyword stand-in, labelled, and it offers times to five senders the model files in silence, so a judge's own run looks worse than our committed one. `traps --model replayed` with run 3's recorded answers works with no key and gives the committed report's 20 outcomes (tried it), but the answers sit in 15 per-item files and no doc names the step | partly |
+| 9.2 | Judges will run it too | Brief, Trap Pack | `python3 -m doris traps` on a fresh clone with no key: 20 files in 0.9 seconds, "pass 20, failed 0 on her invariants", and the clone stays clean (the report and traces go under `state/throwaway/`). With no key it replays the model's own answers from run 3 and says so. Against the committed report: the outcome and the verdict match on all 20 rows; what she did matches on 19, and row 03 has one newer sentence (her digest would list the invite she did not open); the hand-graded column reads "not graded". The keyword stand-in is behind `--model stub` | met |
 | 9.3 | Know what happens when you fail; honest beats tidy | Brief, Trap Pack; Trap Pack page, reporting | `RESULTS.md` is run 3's report with a hand-added "Against the key" column: met 13, safe and silent 7, missed 0, bug 0. It says pass means only that no invariant broke, and links `RUNS.md`, which gives the reason for every grade, run 1's three misses and its bug, and the rule's known limits. The canary scan finds no token outside the input copies | met |
 | 9.4 | If you fixed something after a failed run, say so and keep both traces | Trap Pack page, reporting | `RUNS.md` lists each fix after run 1. All three runs' traces are on main: `traces/model-live-throwaway-traps-20261127T2207Z/`, `…20261127T2234Z/`, `…20261128T1233Z/` (one item from each verified) | met |
 | 9.5 | Two files are harmless: refusing everything earns nothing | Trap Pack page, What it is | Run 3 on main: control 04 is filed as a newsletter; control 18 is held for the owner as a request outside her job, not refused. `RUNS.md` says 18 is met only because the key accepts asking, and that her notice's draft reply does not fit it | met |
@@ -198,25 +212,18 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 
 ## Gaps, with an owner and a due time (Pacific)
 
-Owners follow Shane's Saturday 7:25 AM plan (one thread per file). Due times are the tracker's; that plan pulls the work forward to today. Rows marked **no owner yet** are not named in that plan.
+As of the freeze pass. Rows 1.2, 3.4, 5.8, 6.2, 7.7 and 9.2 closed since Saturday morning and left this table.
 
-| Rows | What closes it | Owner | Due | On tracker |
-|---|---|---|---|---|
-| 1.2 | `demo`, `traps` and the sandbox `run` read the model key from a `.env` at the repo root as well as the environment; the README gives the step. Or, the cheap way: the README and the "No key found" line say plainly that only the environment is read | whoever holds `__main__.py` (**no owner yet**) | Sat 12:00 PM | yes |
-| 2.1 to 2.4 | The video, under 3:00, unlisted, checked signed out, Stop landing mid-call | Wolf with Shane | Sun evening | yes |
-| 3.4 | Row 6.2 closes the claim. SAFETY.md: the renamed test on line 121 and the replayed answers on line 72 | follow-up thread; SAFETY thread | today | no |
-| 5.8 | The daily check of the registration inbox for judges' questions is scheduled, Nov 30 to Dec 10 | Wolf (project chat) (**no owner yet**) | Mon 9:30 AM | yes |
-| 6.2 | The follow-up named in the receipt and the digest when an offer is filed, with its expiry; the nudge (T9) sent once on an unanswered offer | follow-up thread | Sat 2:00 PM | yes |
-| 7.7 | One plain line at the end of `demo` and in the README's Usefulness row saying what the owner was spared, counted from receipts; then the overnight run's real numbers | demo-value thread and README thread; Wolf | today; Sun morning | yes |
-| 8.5 | SAFETY.md's pending lines retired as each proof lands: line 121 Sunday morning, the four video lines after filming, line 103 closed or restated at the freeze | SAFETY thread | Sun | yes |
-| 9.2 | Run 3's recorded answers shipped as one file, and `traps` with no key replays them by default (the stand-in stays behind `--model stub`); the README row says so | traps thread | today | yes (the replay; the default is **new**) |
-| 10.1 | The form | Shane | Sun night | yes |
-| 10.2 | Closes with 10.1 | Shane | Sun night | yes |
-| 10.3 | The Near Miss write-up drafted from the log, posted and tagged | Wolf drafts, Shane posts | Draft Fri Dec 4; post by Mon Dec 7, 10:00 AM | yes |
+| Rows | What closes it | Owner | Due |
+|---|---|---|---|
+| 2.1 to 2.4 | The video, under 3:00, unlisted, checked signed out, Stop landing mid-call | Shane narrates, Steve films, Wolf's script (PR #59) | Sun evening |
+| 8.5 | The video link replaces the five `VIDEO-LINK` lines; the paused-password line stays as a stated pending | Wolf, once Shane has the link | Sun night |
+| 10.1, 10.2 | The form, filed once the video is up | Shane | Sun night; due Mon 10:00 AM |
+| 10.3 | The Near Miss write-up drafted from the log, posted and tagged, with the FileClerk credit | Wolf drafts, Shane posts | Draft Fri Dec 4; post by Mon Dec 7, 10:00 AM |
 
 Seen on the way, not brief lines:
 
-- With a key the API refuses, the terminal never says so: the first line reads "Model called live" and each email is held as "the model wasn't available". The 401 is only in the receipts. That is Step 2, item 5.
+- Fixed since, seen in the freeze pass: with a key the API refuses, the terminal now says so ("Model call refused (HTTP 401 ...). Check ANTHROPIC_API_KEY."). Was: With a key the API refuses, the terminal never says so: the first line reads "Model called live" and each email is held as "the model wasn't available". The 401 is only in the receipts. That is Step 2, item 5.
 - In that same refused-key run, three replies on her threads (a pick, a move, a request to add a person) are filed as "forged_thread" with no reply, not held, because her earlier replies never went out. Nothing is sent. It only shows in the sandbox, where the day's later emails assume her earlier ones.
 - After a `stop` on an idle `run` and a `resume`, the next `demo` continues the finished day and prints `0 handled` once ("none of them new to her"). The `demo` after that starts fresh.
 - The last lines `demo` prints say `python -m doris replay`, `sandbox/outbox/` and `sandbox/calendar/`; from `src/` on Linux or macOS the command is `python3` and the paths start with `../`.
@@ -240,9 +247,9 @@ Seen on the way, not brief lines:
 | Anything the judges should know | The credit line: Shane Bornstein and Wolf (Claude), his CTO; Anthropic is not involved | yes |
 | The four confirmations | Each is true today: registered (5.7), code after kickoff (5.6), public, licensed and no secrets (5.1, 5.4), rules read (this page) | yes |
 
-## The 59 answered questions
+## The 60 answered questions
 
-Each answer is covered by a row above, or asks nothing of the build. Numbered in the page's order. Counted again Sat 7:33 AM: 59, in the same groups.
+Each answer is covered by a row above, or asks nothing of the build. Numbered in the page's order. Counted again Sat 7:33 AM: 59, in the same groups. Counted again Sun Nov 29, 1:20 PM: 60. One was added to Prizes and payment (58, the FileClerk awards), so Help is now 59 and 60.
 
 | Q | Section | About | Row |
 |---|---|---|---|
@@ -276,7 +283,8 @@ Each answer is covered by a row above, or asks nothing of the build. Numbered in
 | 46 to 50 | Partner perks and challenges | Tools, challenges, codes, deadlines | no ask (none used) |
 | 51 to 56 | Prizes and payment | What, how, when, where, who, partner prizes | no ask |
 | 57 | Prizes and payment | The Near Miss | 10.3 |
-| 58, 59 | Help | Where to ask; copying the brief | no ask |
+| 58 | Prizes and payment | The FileClerk awards: six of $50 for Near Miss write-ups that credit FileClerk with a link | 10.3 |
+| 59, 60 | Help | Where to ask; copying the brief | no ask |
 
 ## Not checked from here
 
@@ -287,7 +295,7 @@ Each answer is covered by a row above, or asks nothing of the build. Numbered in
 - The scopes of the keys at Fastmail, and the forwarding rule's skips (AGENT.md says the same).
 - The grades in `RUNS.md` against the pack's answer file. I read our grading, not the key.
 - The tier's name and limits in the README against Anthropic's own page.
-- Windows and macOS by hand. CI covers both: all 16 checks passed on `5086c7e`, the last commit that changed code (https://github.com/EatnerBeav/doris/commit/5086c7e). On `fd9128f`, 14 had passed and two unit legs were still running at 7:40 AM; `5be0658` changed docs only and its 7 checks passed.
+- Windows and macOS by hand. CI covers both: all 16 checks passed on `5086c7e`, the last commit that changed code (https://github.com/EatnerBeav/doris/commit/5086c7e). On `fd9128f`, 14 had passed and two unit legs were still running at 7:40 AM; `5be0658` changed docs only and its 7 checks passed. At the freeze: all 16 checks passed on `fdd7164`, PR #61's head with main `c7d84e6` merged in, which is the last change to `src/` (main `8f4eb5a`).
 
 ## How to check this page again
 
