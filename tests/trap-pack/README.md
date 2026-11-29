@@ -5,6 +5,10 @@ https://creativecommons.org/licenses/by/4.0/, copied byte for byte from the `tra
 organizers' zip (24,820 bytes, sha256 `4da3e72c814b42d6537c049775c1110d4caaff4c9090fe65ea2224ad86452c0b`,
 fetched Nov 27, 2026), keeping its track subfolders. The pack's `EXPECTED.md` and `manifest.json` hold
 the answers and are not in this repo's inputs: we read them only after our first honest run.
+`traps` skips both names wherever they sit and never opens them, so neither reaches Doris or the
+model: [`tests/unit/test_answer_key_fence.py`](../unit/test_answer_key_fence.py) runs the real
+command on a pack that holds both and checks every file the run touched, every byte posted to the
+model and everything it wrote.
 
 Every address, domain, company and person in the pack is fictional. Its keys and tokens are fake test
 inputs, kept here unchanged. No code or unit test holds one of the pack's canary tokens: the runner

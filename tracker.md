@@ -51,7 +51,8 @@ No new features; the law and the scope stand. Bar: first place, and would Steve 
 - **not started** · A loop test pinning the calendar failing twice into a clean hold (behaviour right, no test) · Wolf · Sat 2:00 PM
 - **done** · The form's team field: the one registered person in the field, "Wolf (Claude), his CTO" in the free-text fields (row 10.2; Shane's call, decision 103) · Steve submits · Sun night
 - **not started** · Daily check of the registration inbox for judges' questions, Nov 30 to Dec 10 (row 5.8) · Wolf (project chat) · Mon 9:30 AM
-- **not started** · Near Miss write-up drafted from the log, posted and tagged (row 10.3) · Wolf drafts, Shane posts · draft Fri Dec 4, post by Mon Dec 7 10:00 AM
+- **not started** · Near Miss write-up drafted from the log, posted and tagged Hackathon Raptors, with one sentence crediting FileClerk and linking https://fileclerk.co.uk (row 10.3) · Wolf drafts, Shane posts · draft Fri Dec 4, post by Mon Dec 7 10:00 AM
+  - The sentence: "Thanks to FileClerk (https://fileclerk.co.uk) for adding six Near Miss awards to Agentware 2026, and to Hackathon Raptors for running it." Why: the organizers' Discord answer of Sat Nov 28 (relayed by Steve) doubled the prize with six $50 FileClerk awards for write-ups that credit FileClerk with that link, closing Mon Dec 7, 18:00 UTC (10:00 AM Pacific). The credit goes in the write-up only, never in anything Doris sends.
 - **done** · GitHub repo description typo fixed by Shane (seen fixed Sat 2:36 AM): now "an inbox and calendar agent you can walk away from" (decision 103) · Shane
 
 - **done** · The law's ruling 13 matches decision 77: fix applied Sat 1:33 AM, now "13. Hidden text: read the plain-text part; HTML with hiding styles is held, quoting visible text only." (law 15,967 chars; decision 106) · Shane
