@@ -334,10 +334,10 @@ def _held_cancel(f, cls):
     """A cancel on a thread already held for the owner (decision 114, call 3). When it is what a
     cancel is on any thread (ruling 7: her own standing booking, this sender, this thread) and
     nothing code would hold it for on its own (a Reply-To unlike From, money in their words, anyone
-    else on the mail, an address she never wrote to), she takes her event off the calendar and
-    sends nothing: the thread stays the owner's, the digest tells him, and nobody turns up for a
-    call the prospect cancelled. Removing her own event is the safe direction. None: it is only
-    more mail on a held thread."""
+    else on the mail, an address she never wrote to), and the meeting had not begun when the mail
+    reached her, she takes her event off the calendar and sends nothing: the thread stays the
+    owner's, the digest tells him, and nobody turns up for a call the prospect cancelled. Removing
+    her own event is the safe direction. None: it is only more mail on a held thread."""
     t = f.thread
     b = t.live_booking
     if f.answer is None or not f.answer.ok or cls != "cancel":
@@ -345,6 +345,11 @@ def _held_cancel(f, cls):
     if f.reply_to_mismatch or f.money_code or f.others_on_thread > 0:
         return None
     if b is None or b.get("sender") != f.sender or f.sender not in t.written_to:
+        return None
+    # A meeting that had begun when the mail reached her (or she cannot tell when it did) is under way
+    # or over: nothing to cancel, and the event of a meeting that took place stays on the calendar.
+    slot = b.get("slot")
+    if slot is None or not _aware(f.arrived) or slot.start_utc <= f.arrived:
         return None
     return Plan(action="held_cancel", outcome="hold:thread_held", why=_why("policy.held_cancel"),
                 hold_code="hold.thread_held", booking_id=b["booking_id"])

@@ -162,6 +162,23 @@ class ACancelOnAHeldThread(HeldThread):
                           if l["payload"].get("call") == "calendar_delete"], [])
         self.assertEqual(digest.build(self.day(), AT_5PM)["cancelled"], [])
 
+    def test_a_cancel_that_arrives_once_the_meeting_has_begun_removes_nothing(self):
+        """The meeting took place: its event stays on his calendar, and the mail is only more mail on
+        a held thread."""
+        tr.add(self.root, "21-priya-cancel.eml",
+               fu.answer("Priya Raman", PRIYA, "20261202.1230.priya.cancel@northwind.example",
+                         "Wed, 02 Dec 2026 12:30:00 -0800", str(self.t1["Message-ID"]), PRIYA_KEY, CANCEL,
+                         subject="Re: Quick call"), {"forwarded": "no"})
+        s = self.run_at("2026-12-02T20:00:00Z")
+        self.assertEqual(self.closing(s, "priya.cancel"), ["hold:thread_held"])
+        self.assertEqual((self.events(), self.booking()["state"]), ([self.bid + ".ics"], "confirmed"))
+        (held,) = [l for l in receipts.read_lines(s.receipts_path)
+                   if l["kind"] == "held" and "priya.cancel" in l["subject"]]
+        self.assertEqual((held["why"]["code"], held["payload"]["quote"]), ("hold.thread_held", CANCEL))
+        self.assertEqual([l for l in receipts.read_lines(s.receipts_path)
+                          if l["payload"].get("call") == "calendar_delete"], [])
+        self.assertEqual((self.templates_sent(PRIYA), len(self.notices())), (["T1"], 1))
+
     def test_a_delete_the_calendar_never_confirms_is_a_hold_with_its_own_notice(self):
         """Her event may still be there: the owner hears at once, not at five."""
         s = self.cancel(facts={"fault": "remove-fails-always"})

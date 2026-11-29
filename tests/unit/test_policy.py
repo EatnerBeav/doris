@@ -450,6 +450,18 @@ class Holds(WhyIsListed):
                                                                   "hold.thread_held"), name)
             self.assertIsNone(p.booking_id, name)
 
+    def test_a_cancel_that_reached_her_once_the_meeting_had_begun_removes_nothing(self):
+        """A meeting under way or over is nothing to cancel: its event stays on the calendar. So does
+        one whose mail she cannot place in time. A second before the start it is still a cancel."""
+        held = thread(own_thread=True, held=True, live_booking=booking(), written_to=frozenset([SENDER]))
+        began = slot().start_utc
+        for arrived in (began, began + dt.timedelta(hours=3), None):
+            p = policy.decide(facts("cancel", branch="2", thread=held, arrived=arrived))
+            self.assertEqual((p.action, p.hold_code, p.booking_id), ("thread_held", "hold.thread_held", None),
+                             arrived)
+        p = policy.decide(facts("cancel", branch="2", thread=held, arrived=began - dt.timedelta(seconds=1)))
+        self.assertEqual((p.action, p.booking_id), ("held_cancel", "doris-abc"))
+
     def test_a_cancel_on_a_thread_that_is_not_held_is_unchanged(self):
         live = thread(own_thread=True, live_booking=booking(), written_to=frozenset([SENDER]))
         p = policy.decide(facts("cancel", branch="2", thread=live))
