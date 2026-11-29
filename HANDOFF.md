@@ -34,6 +34,17 @@ From the kickoff thread (Wolf), Fri Nov 27, 11:55 PM Pacific. That thread is clo
     - fix the 3.9 RFC 2047 encoding of `--in-reply-to`;
     - print a Ctrl-C "may have gone" line.
 
+## Our server after the overnight run (Sun Nov 29, 6:35 AM Pacific)
+
+This is the current state; the section below it is Saturday morning's.
+
+- **The overnight run passed and its trace is on main (PR #58):** [traces/live-overnight-20261129T040111Z/](traces/live-overnight-20261129T040111Z/), its two runs, its opening smoke and [status/2026-11-28-overnight.md](status/2026-11-28-overnight.md). 38 emails, 30 handled, 8 held, 0 errors, 0 human approvals, $0.1363.
+- **HALT is in force in /root/doris, sandbox and live** (the night's own `stop` at 6:01 AM). The next live run starts only after `cd /root/doris/src && python3 -m doris resume` on our server. The live ledger is kept: never `--fresh`.
+- **/root/doris is detached at `cda4484`**, nothing changed or untracked. The night's branch `traces/overnight-20261129T040005Z` exists there and on GitHub. The checkout has no git identity of its own: a commit there needs one (`git -c user.name=EatnerBeav -c user.email=45749433+EatnerBeav@users.noreply.github.com commit`).
+- **Nine more bookings of hers stand on the owner's real calendar**, Dec 7 to 18, from the night (12 booked, 3 removed on the sender's own cancel or move). Never delete one by hand: ruling 17 then sends the owner a hold notice. They are clear of the video's times (Dec 3 and 4).
+- **The smoke record is from Sat 8:00 PM**, so `run --live` refuses after Sun 8:00 PM until a new smoke passes.
+- The night's folder on the server, kept: /root/doris-night-20261129T040005Z (night.log, run-1.out, run-2.out, drip.out, drip-log.jsonl, keep.out).
+
 ## Our server after the full live loop (Sat Nov 28, 9:25 AM Pacific)
 
 - **The live loop passed and its trace is on this PR's branch:** [traces/live-run-20261128T153848Z/](traces/live-run-20261128T153848Z/) and the mix's log [traces/live-loop-20261128T153848Z/](traces/live-loop-20261128T153848Z/). Sat 7:38 to 9:25 AM on main 5be0658: wolf's 15-email demo-day mix ([tests/tools/live_mix.py](tests/tools/live_mix.py)), 15 of 15 answered as planned; 14 handled, 1 held, 0 errors, 0 human approvals, 11 sends, 13 model calls, $0.0485. `stop` left the worker dead 71 ms later, nothing in flight. Run with [tests/tools/live_loop.sh](tests/tools/live_loop.sh) (start, status, finish) through Remote Control on Shane's PC, which never pushed. The soak's trace stays on main: [traces/live-run-20261128T065251Z/](traces/live-run-20261128T065251Z/).
