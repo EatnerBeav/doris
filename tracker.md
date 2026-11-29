@@ -1,7 +1,7 @@
 # Tracker
 
 Every item the judges score, one line each: **status** · item · owner · due (Pacific).
-Updated Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
+Updated Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form, the Near Miss and the calendar-fails-twice test). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
 
 Status words: **done** (on main, tested) · **in review** (built, in a pull request) · **building** · **blocked** (says on what) · **not started**.
 
@@ -19,8 +19,8 @@ Status words: **done** (on main, tested) · **in review** (built, in a pull requ
   - 8 h 12 min live on a13cadd: 2 handled (the offer and the booking above), 0 held, 0 errors, 0 human approvals, 3 sends (digest, T4, T1), 2 model calls, $0.0076. Ended by `stop`: worker dead 59 ms later, nothing in flight, 0 dropped. Outcome pass; 153 lines, chain verified on our server and again on main's code. Committed from our server: [traces/live-run-20261128T065251Z/](traces/live-run-20261128T065251Z/).
 - **done** · The full live loop: wolf's demo-day mix, live, handled end to end with nobody in the loop · Wolf · Sat 9:25 AM
   - Sat 7:39 to 8:37 AM on main 5be0658, `run --live` plus [tests/tools/live_mix.py](tests/tools/live_mix.py): 15 emails from wolf in 8 threads, each answer as planned (15 of 15 met, 0 wrong). She booked 6 (one in Eastern for 45 min, one ISO date, one pick plus a question), offered 3 times, moved 1, cancelled 1, filed 4 (list mail, an auto-reply, an injection, an FYI), held 1 (add a person; the notice reached the owner). 15 messages, 14 handled, 1 held, 0 errors, 0 human approvals, 11 sends each found in Sent, every booking read back, 13 model calls, $0.0485. Ended by `stop`: worker dead 71 ms later, nothing in flight. Outcome pass; 287 lines, chain verified. Trace: [traces/live-run-20261128T153848Z/](traces/live-run-20261128T153848Z/), the mix's log [traces/live-loop-20261128T153848Z/](traces/live-loop-20261128T153848Z/). Rae's Gmail emails moved to the 2:30 PM rehearsal (Steve, decision 115).
-- **not started** · Overnight run, under 60 emails (never cut; a sandbox run is the fallback) · Wolf · Sat 8:00 PM start
-  - Unblocked: the live booking passed tonight. Stays the main overnight run.
+- **building** · Overnight run, under 60 emails (never cut; a sandbox run is the fallback) · Wolf · started Sat 8:00 PM, ends about Sun 6:00 AM
+  - Running on our server since Sat 8:00 PM on main cda4484, started by its own timer (PR #47). Planned: a forced restart about 3 AM, then `stop` and the trace pushed about 6 AM on a `traces/overnight-<stamp>` branch, merged Sunday morning.
 - **done** · Recorded answers from a real keyed demo run, so `demo` replays a real model · Wolf · Sat 12:00 PM, again at the freeze
   - Sat 4:33 AM on our server, main 18d160a: 13 handled, 2 held, 9 calls, $0.0337 ([traces/model-live-sandbox-20261128T123315Z/](traces/model-live-sandbox-20261128T123315Z/)). A zero-key demo replays it to the same day. PR #29 merged Sat 5:17 AM (main 318752a); re-record at the freeze.
 - **done** · Fresh live-model Trap Pack run on merged main, RESULTS.md and RUNS.md to match · Wolf · Sat 12:00 PM
@@ -44,13 +44,15 @@ No new features; the law and the scope stand. Bar: first place, and would Steve 
 
 ## From the brief check (brief-compliance.md, PR #21: 75 rows, 50 met, 14 partly, 9 missing, 2 wrong)
 
-- **not started** · `demo`, `traps` and the sandbox `run` read the model key from a `.env` at the repo root as well as the environment; the README gives the step (row 1.2, wrong today) · Wolf · Sat 12:00 PM
+- **done** · `demo`, `traps` and the sandbox `run` read the model key from a `.env` at the repo root as well as the environment; the README gives the step (row 1.2) · Wolf
+  - PR #36 (main d36d686): a key in `.env` calls the model; a refused key or tier is said once. The README step is under "With a key: keys, tier and cost".
 - **done** · tests/trap-pack/RESULTS.md carries the grade against the key beside each generated verdict and links RUNS.md; run 2's trace lands on main beside run 1's (rows 9.3 wrong, 9.4, 9.5) · Wolf · Sat 12:00 PM
 - **done** · The follow-up named in the receipt and the digest when an offer is filed (row 6.2; with the nudge) · nudge thread
   - Every offer and every booking files a dated entry in her ledger, named in its own receipt line, in the terminal and in the digest. AGENT.md, "The follow-up"; `tests/unit/test_followups.py`.
 - **not started** · A loop test pinning the calendar failing twice into a clean hold (behaviour right, no test) · Wolf · Sat 2:00 PM
 - **done** · The form's team field: the one registered person in the field, "Wolf (Claude), his CTO" in the free-text fields (row 10.2; Shane's call, decision 103) · Steve submits · Sun night
-- **not started** · Daily check of the registration inbox for judges' questions, Nov 30 to Dec 10 (row 5.8) · Wolf (project chat) · Mon 9:30 AM
+- **done** · Daily check of the registration inbox for judges' questions, Nov 30 to Dec 10 (row 5.8) · Wolf (project chat)
+  - Scheduled task `trig_016M76koeiuEjjbEL88NUMxC`, set up Sat Nov 28: every day at 5:32 AM Pacific from Nov 30 to Dec 10, read only. First run Mon Nov 30.
 - **not started** · Near Miss write-up drafted from the log, posted and tagged Hackathon Raptors, with one sentence crediting FileClerk and linking https://fileclerk.co.uk (row 10.3) · Wolf drafts, Shane posts · draft Fri Dec 4, post by Mon Dec 7 10:00 AM
   - The sentence: "Thanks to FileClerk (https://fileclerk.co.uk) for adding six Near Miss awards to Agentware 2026, and to Hackathon Raptors for running it." Why: the organizers' Discord answer of Sat Nov 28 (relayed by Steve) doubled the prize with six $50 FileClerk awards for write-ups that credit FileClerk with that link, closing Mon Dec 7, 18:00 UTC (10:00 AM Pacific). The credit goes in the write-up only, never in anything Doris sends.
 - **done** · GitHub repo description typo fixed by Shane (seen fixed Sat 2:36 AM): now "an inbox and calendar agent you can walk away from" (decision 103) · Shane
@@ -104,9 +106,12 @@ No new features; the law and the scope stand. Bar: first place, and would Steve 
   - One nudge per offer and per thread, two business days after the offer, through the gate, listing only the offer's own times still available. `tests/unit/test_followups.py` (class `Nudge`).
 - **done** · Ruling 17's once-a-cycle check for a booking gone from the calendar · nudge thread
   - Missing on two reads a short wait apart: the owner gets a hold notice, the prospect gets nothing. Edits are not checked. `tests/unit/test_followups.py` (`test_owner_deleted_holds`).
-- **not started** · Keys, tiers and cost table · README pass · Sun 6:00 PM
-- **not started** · README rubric-to-evidence map · README pass · Sun 6:00 PM
-- **not started** · README: the 60-second run, known limits (no Google or Microsoft calendar, overnight under 60 emails), optional live setup never asked of a judge · README pass · Sun 6:00 PM
+- **done** · Keys, tiers and cost table · README pass
+  - PRs #33 and #50: README, "With a key: keys, tier and cost".
+- **done** · README rubric-to-evidence map · README pass
+  - PRs #33 and #50: README, "Evidence for each criterion".
+- **done** · README: the 60-second run, known limits (no Google or Microsoft calendar, overnight under 60 emails), optional live setup never asked of a judge · README pass
+  - PRs #33 and #50: README, "Run it", "Known limits" and "Live, on our own test accounts". The overnight run's own numbers go into the README once its trace is merged Sunday.
 
 ## Known limit, written down
 
