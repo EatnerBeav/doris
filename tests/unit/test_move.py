@@ -11,6 +11,8 @@ each step of the move (ruling 8: nothing twice, never booked again blind).
 import datetime
 import json
 import os
+import types
+import unittest
 from unittest import mock
 
 from doris import compose
@@ -96,6 +98,18 @@ class Move(Restart):
                       for b in (led._booking(r) for r in led._all("SELECT * FROM bookings")))
         return [(r["kind"], starts.get(r["booking_id"]), r["state"], r["outcome"])
                 for r in led._all("SELECT * FROM followups ORDER BY id")]
+
+    def owner_removes(self, start):
+        """between() for crash_then_run: while she is down the owner deletes her event at this start."""
+        cal = os.path.join(self.root, "calendar")
+
+        def remove():
+            for name in self.events():
+                with open(os.path.join(cal, name), "rb") as fh:
+                    found = b"DTSTART:" + start.encode("ascii") in fh.read()
+                if found:
+                    os.remove(os.path.join(cal, name))
+        return remove
 
     def assert_moved_once(self, summary):
         """Priya has one T1 and one T5, the calendar holds the new time alone, and her ledger agrees."""
@@ -251,6 +265,48 @@ class TheRestOfRulingSeven(Move):
         self.assertEqual(line["payload"]["booking_id"], self.booking_id(OLD))
 
 
+class TheNewEventReadBack(Move):
+    """Ruling 4: after the write her event is read back, and only one exactly as she wrote it counts."""
+
+    def test_a_new_event_that_reads_back_other_than_she_wrote_it_is_held_and_hers_stands(self):
+        real = sandbox_mod.SandboxCalendar.create_only
+
+        def written_then_changed(cal, booking_id, ics):
+            real(cal, booking_id, ics)
+            if b"DTSTART:" + NEW.encode("ascii") in ics:        # something alters her event on the calendar
+                with open(cal._path(booking_id), "rb") as fh:
+                    stored = fh.read()
+                with open(cal._path(booking_id), "wb") as fh:
+                    fh.write(stored.replace(b"STATUS:CONFIRMED", b"STATUS:TENTATIVE"))
+
+        with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", written_then_changed):
+            s = self.run_once()
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])                  # no T5: nothing says it moved
+        self.assertEqual(self.closing(s, "priya.move"), ["hold:internal_error"])
+        self.assertEqual([t for t in self.templates_sent(OWNER) if t == "S1"], ["S1"])
+        self.assertEqual(self.on_calendar(), [OLD, NEW])                      # the meeting Priya knows stands
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "written")])
+        self.assertEqual(self.writes(s), [("calendar_create", NEW)])
+        errors = [l["payload"] for l in receipts.read_lines(s.receipts_path) if l["kind"] == "error"]
+        self.assertEqual([(x["step"], x["booking_id"]) for x in errors], [("readback", self.booking_id(NEW))])
+
+    def test_a_new_event_that_is_not_there_at_the_read_back_is_held_and_hers_stands(self):
+        real = sandbox_mod.SandboxCalendar.create_only
+
+        def written_then_gone(cal, booking_id, ics):
+            real(cal, booking_id, ics)
+            if b"DTSTART:" + NEW.encode("ascii") in ics:        # the write was answered, the event is not there
+                os.remove(cal._path(booking_id))
+
+        with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", written_then_gone):
+            s = self.run_once()
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.closing(s, "priya.move"), ["hold:unknown_result"])
+        self.assertEqual(self.on_calendar(), [OLD])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "written")])
+        self.assertEqual(self.writes(s), [("calendar_create", NEW)])
+
+
 class HerDeleteRefused(Move):
     def test_refused_once_it_is_tried_once_more_and_the_move_finishes(self):
         set_facts(self.root, MOVE, fault="remove-fails-once", forwarded="no")
@@ -360,20 +416,103 @@ class KilledPartWay(Move):
         self.assertEqual(self.closing(s2, "priya.move"), ["move"])
         self.assertEqual(self.writes(s2), [("calendar_delete", NEW)])
 
+    def test_killed_on_the_way_to_other_times_the_time_now_free_is_still_only_offered(self):
+        # 1:15 PM Central overlapped the meeting being moved, so it was the cancel and other times; the
+        # kill came once hers was off. The restart finds that time free and does not book it: it goes
+        # on with the reply it owed (the plain cancel and offer), their time first
+        ask(self.root, b"Could we move to Wednesday December 2 at 1:15 PM Central instead?")
+        s2 = self.crash_then_run(loop._Run, "reply", lambda run, e, f, template, *a, **k: template == "T18")
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T18"])
+        self.assertEqual(self.on_calendar(), [])
+        self.assertEqual(self.bookings(), [(OLD, "cancelled")])
+        self.assert_nothing_written_again(s2)
+        self.assertEqual(self.closing_line(s2)["why"]["code"], "policy.move_cancel_offer")
+        (_, m) = self.sent(PRIYA)[1]
+        self.assertIn("1. Wed Dec 2, 11:15 AM Pacific (1:15 PM Central)",
+                      m.get_body(preferencelist=("plain",)).get_content())
+
+    def test_killed_on_the_way_to_other_times_between_her_delete_and_her_ledgers_cancelled(self):
+        ask(self.root, b"Could we move to Wednesday December 2 at 1:15 PM Central instead?")
+        s2 = self.crash_then_run(ledger_mod.Ledger, "set_booking_state",
+                                 lambda db, booking_id, state: state == "cancelled")
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T18"])
+        self.assertEqual(self.on_calendar(), [])
+        self.assertEqual(self.bookings(), [(OLD, "cancelled")])
+        self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])   # a no-op on an event already off
+        self.assertEqual(self.closing(s2, "priya.move"), ["move"])
+
+    def test_a_new_time_under_a_day_away_by_the_restart_is_a_cancel_and_other_times(self):
+        # rulings 3 and 7: her ledger row for the new time was written, then the kill; by the restart
+        # that time is less than a day away. Looked up by its ID (not there), it is not booked, and the
+        # move is the rest of the rule
+        soon = "20261202T193000Z"                                         # Wed 11:30 AM Pacific
+        ask(self.root, b"Could we move to Wednesday December 2 at 1:30 PM Central instead?")
+        real, fired = sandbox_mod.SandboxCalendar.create_only, []
+
+        def die_before_the_write(cal, booking_id, ics):
+            if not fired and b"DTSTART:" + soon.encode("ascii") in ics:
+                fired.append(True)
+                raise Crash("create_only")
+            return real(cal, booking_id, ics)
+
+        with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", die_before_the_write):
+            with self.assertRaises(Crash):
+                self.run_once()
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (soon, "intent")])
+        s2 = self.restart_at("2026-12-01T20:00:00Z")                      # 23 and a half hours before it
+        self.assertEqual(self.templates_sent(PRIYA), ["T1", "T18"])
+        self.assertEqual(self.on_calendar(), [])
+        self.assertEqual(self.bookings(), [(OLD, "cancelled"), (soon, "blocked")])
+        self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])
+        line = self.closing_line(s2)
+        self.assertEqual(line["why"]["code"], "policy.move_conflict")
+        self.assertIn("(under_24h)", line["why"]["text"])
+
+    def test_the_old_event_removed_by_the_owner_before_the_new_write_is_held_and_nothing_is_booked(self):
+        # ruling 17 first: the owner is told his removal was seen, Priya nothing. Then the move: no
+        # booking of hers is left to move, so nothing is booked at the new time (the write path's own
+        # check; the policy table planned this move while the booking still stood)
+        s2 = self.crash_then_run(sandbox_mod.SandboxCalendar, "create_only",
+                                 lambda cal, booking_id, ics: b"DTSTART:" + NEW.encode("ascii") in ics,
+                                 between=self.owner_removes(OLD))
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.closing(s2, "priya.move"), ["hold:not_in_ledger"])
+        self.assertEqual(self.on_calendar(), [])
+        self.assertEqual(self.bookings(), [(OLD, "gone"), (NEW, "blocked")])
+        self.assert_nothing_written_again(s2)
+
     def test_the_new_event_removed_by_the_owner_while_she_was_down_is_held_and_hers_stands(self):
-        cal = os.path.join(self.root, "calendar")
-
-        def owner_removes_the_new_one():
-            for name in self.events():
-                with open(os.path.join(cal, name), "rb") as fh:
-                    new = b"DTSTART:" + NEW.encode("ascii") in fh.read()
-                if new:
-                    os.remove(os.path.join(cal, name))
-
         s2 = self.crash_then_run(loop._Run, "unbook", lambda run, e, f, bid, slot: True,
-                                 between=owner_removes_the_new_one)
+                                 between=self.owner_removes(NEW))
         self.assertEqual(self.templates_sent(PRIYA), ["T1"])
         self.assertEqual(self.closing(s2, "priya.move"), ["hold:owner_removed"])
         self.assertEqual(self.on_calendar(), [OLD])                 # the meeting Priya knows about still stands
         self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "gone")])
         self.assert_nothing_written_again(s2)
+
+
+class TheBookingAMoveTakesThePlaceOf(unittest.TestCase):
+    """loop.moved_by reads which booking a message's move was written down to take off. It is never the
+    message's own new booking: that one must not be removed by its own move."""
+
+    @staticmethod
+    def run_with(actions, known):
+        led = types.SimpleNamespace(actions_for_message=lambda key: actions,
+                                    booking=lambda bid: {"booking_id": bid} if bid in known else None)
+        return types.SimpleNamespace(ledger=led)
+
+    def moved_by(self, actions, known, own):
+        return loop._Run.moved_by(self.run_with(actions, known), types.SimpleNamespace(key="m"), own)
+
+    def test_it_is_the_booking_the_move_action_named(self):
+        actions = [{"kind": "move", "detail": {"booking_id": "doris-old"}}]
+        self.assertEqual(self.moved_by(actions, {"doris-old", "doris-new"}, "doris-new"), "doris-old")
+
+    def test_it_is_never_the_messages_own_booking(self):
+        actions = [{"kind": "move", "detail": {"booking_id": "doris-new"}}]
+        self.assertIsNone(self.moved_by(actions, {"doris-new"}, "doris-new"))
+
+    def test_a_booking_her_ledger_does_not_hold_or_an_action_that_is_no_move_is_none(self):
+        self.assertIsNone(self.moved_by([{"kind": "move", "detail": {"booking_id": "doris-old"}}], set(), "doris-new"))
+        self.assertIsNone(self.moved_by([{"kind": "book", "detail": {"booking_id": "doris-old"}}],
+                                        {"doris-old"}, "doris-new"))

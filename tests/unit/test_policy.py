@@ -408,6 +408,13 @@ class CancelAndMove(WhyIsListed):
         p = policy.decide(facts("move"))
         self.assertEqual(p.hold_code, "hold.not_in_ledger")
 
+    def test_move_of_someone_elses_booking_holds_whatever_time_it_names(self):
+        # ruling 7: only her booking for this sender moves; one clear time changes nothing
+        other = self.booked(sender="other@else.example")
+        for kw in ({}, {"parse": parse("book", instant=THU_2), "model_agrees": True}):
+            p = policy.decide(facts("move", branch="2", thread=other, **kw))
+            self.assertEqual((p.action, p.hold_code, p.slot), ("hold", "hold.not_in_ledger", None), kw)
+
     def test_move_puts_the_new_time_first_without_model_agreement(self):
         # Offering needs no B11: the parser's kept reading goes first; find_slots checks it is available.
         # Booking it straight away does (ruling 2): with no agreement the move stays cancel plus offer.

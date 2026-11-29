@@ -125,6 +125,16 @@ class Restart(unittest.TestCase):
                              clock_mode="advance", retry_wait_s=0)
         return loop.run(cfg)
 
+    def restart_at(self, clock):
+        """A run that starts at this instant (ISO UTC) and stays there, as a restart after time away does."""
+        with open(os.path.join(self.root, "clock.txt"), "w", encoding="ascii") as fh:
+            fh.write(clock + "\n")
+        self.runs += 1
+        cfg = loop.RunConfig(mode="throwaway", run_name="run-%d" % self.runs, state_dir=self.state,
+                             sandbox_root=self.root, owner_addr=OWNER, doris_addr=DORIS, model_source="stub",
+                             clock_mode="fixed", retry_wait_s=0)
+        return loop.run(cfg)
+
     def crash_then_run(self, target, attr, when, between=None):
         """Run 1 dies inside target.attr the first time when(...) is true; between() runs, if given
         (the world changes while she is down); run 2 goes clean."""
@@ -558,16 +568,6 @@ class APickBeforeTheSecondOfferWentOut(Superseded):
     def to_her(self, name, mid, date, key, template, text):
         add(self.root, name, from_marcus(mid, date, compose.new_message_id(DORIS, key, template, 1), text),
             {"forwarded": "no"})
-
-    def restart_at(self, clock):
-        """A run that starts at this instant (ISO UTC) and stays there, as a restart after time away does."""
-        with open(os.path.join(self.root, "clock.txt"), "w", encoding="ascii") as fh:
-            fh.write(clock + "\n")
-        self.runs += 1
-        cfg = loop.RunConfig(mode="throwaway", run_name="run-%d" % self.runs, state_dir=self.state,
-                             sandbox_root=self.root, owner_addr=OWNER, doris_addr=DORIS, model_source="stub",
-                             clock_mode="fixed", retry_wait_s=0)
-        return loop.run(cfg)
 
     def crash_at_the_t3_send(self):
         real, fired, at_t3 = ledger_mod.Ledger.set_send_state, [], self.at_the_sending_mark("T3")
