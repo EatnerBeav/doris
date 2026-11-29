@@ -1,7 +1,7 @@
 # Tracker
 
 Every item the judges score, one line each: **status** · item · owner · due (Pacific).
-Updated Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form, the Near Miss and the calendar-fails-twice test). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
+Updated Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form and the Near Miss; the calendar-fails-twice test landed the same night). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
 
 Status words: **done** (on main, tested) · **in review** (built, in a pull request) · **building** · **blocked** (says on what) · **not started**.
 
@@ -49,7 +49,8 @@ No new features; the law and the scope stand. Bar: first place, and would Steve 
 - **done** · tests/trap-pack/RESULTS.md carries the grade against the key beside each generated verdict and links RUNS.md; run 2's trace lands on main beside run 1's (rows 9.3 wrong, 9.4, 9.5) · Wolf · Sat 12:00 PM
 - **done** · The follow-up named in the receipt and the digest when an offer is filed (row 6.2; with the nudge) · nudge thread
   - Every offer and every booking files a dated entry in her ledger, named in its own receipt line, in the terminal and in the digest. AGENT.md, "The follow-up"; `tests/unit/test_followups.py`.
-- **not started** · A loop test pinning the calendar failing twice into a clean hold (behaviour right, no test) · Wolf · Sat 2:00 PM
+- **done** · A loop test pinning the calendar failing twice into a clean hold · Wolf
+  - `tests/unit/test_calendar_fails_twice.py`, 6 tests on the real loop: the demo's own staged email with the retry failing too, a direct request (two timeouts, and two refused reads), and a write that gets no answer twice. Each ends as a hold with nothing booked, nothing sent to the sender, one notice to the owner, every attempt on a chain that verifies, 0 human approvals, and the next email still handled. No behaviour changed: the loop was already right.
 - **done** · The form's team field: the one registered person in the field, "Wolf (Claude), his CTO" in the free-text fields (row 10.2; Shane's call, decision 103) · Steve submits · Sun night
 - **done** · Daily check of the registration inbox for judges' questions, Nov 30 to Dec 10 (row 5.8) · Wolf (project chat)
   - Scheduled task `trig_016M76koeiuEjjbEL88NUMxC`, set up Sat Nov 28: every day at 5:32 AM Pacific from Nov 30 to Dec 10, read only. First run Mon Nov 30.
