@@ -8,9 +8,11 @@ sandbox and a throwaway state folder, so the repository's own sandbox/ and state
 import contextlib
 import email
 import email.policy
+import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -116,6 +118,37 @@ class RecordedAnswers(Isolated):
         s = summary_of(os.path.join(run, "receipts.jsonl"))
         self.assertEqual((s["handled"], s["held"], s["model_calls"]), (13, 2, 9))
 
+    def test_an_email_with_no_recorded_answer_is_held_unread_and_the_demo_says_once_how_to_have_it_read(self):
+        """A judge's own email with no key (sandbox/README.md): the recorded answers hold none for it, so
+        she holds it unread. The demo says so once after the story, with the file to put a key in, the
+        command to run again and the page with the steps; its last line is still the chain's head."""
+        self.recorded()
+        shutil.copyfile(os.path.join(demo_sandbox.SANDBOX, "your-email.eml"),
+                        os.path.join(self.sandbox, "inbox", "14-yourname.eml"))
+        code, out = run_cli(["demo"])
+        self.assertEqual(code, 0, out)
+        (run,) = self.runs()
+        s = summary_of(os.path.join(run, "receipts.jsonl"))
+        self.assertEqual((s["handled"], s["held"]), (13, 3))
+        said = [l for l in out.splitlines() if "had no recorded answer" in l]
+        self.assertEqual(len(said), 1, out)                                 # said once
+        after_story = out.partition("See for yourself:")[2].partition(".\n")[2]
+        # These tests export the key empty (Isolated), and an exported name wins over .env even when
+        # empty, so a key put in .env would not be read: the line says where one will be.
+        self.assertEqual(" ".join(after_story.partition("Chain head: line ")[0].split()),
+                         "1 email had no recorded answer, so she held it unread. To have the model read it, set "
+                         "ANTHROPIC_API_KEY in your shell (it is set there now, but empty, and the shell wins over "
+                         ".env) and run `%s` again; %s has the steps, and a way with no key."
+                         % (paths.command("demo"), paths.shown(os.path.join(self.sandbox, "README.md"))))
+        self.assertTrue(out.splitlines()[-2].startswith("Chain head: line "), out.splitlines()[-2])
+
+    def test_the_day_as_shipped_has_an_answer_for_every_email_so_nothing_is_said_about_it(self):
+        self.recorded()
+        code, out = run_cli(["demo"])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("had no recorded answer", out)
+        self.assertEqual(cli.held_unread(receipts.read_lines(os.path.join(self.runs()[0], "receipts.jsonl"))), 0)
+
     def test_the_zero_key_demo_replays_the_recorded_run_and_every_call_is_answered(self):
         self.recorded()
         code, out = run_cli(["demo"])
@@ -151,10 +184,30 @@ class Demo(Isolated):
             config = json.load(fh)
         self.assertEqual((config["model_source"], config["calendar_timeout_s"]), ("stub", 0.3))
 
+    def test_the_demos_last_line_is_the_chains_head_and_verify_prints_the_same_one(self):
+        """A copy of the head kept anywhere else proves the receipts later (SAFETY.md, the audit trail):
+        the demo's last line gives it, the last receipt line's number and hash, and `verify` prints the
+        same one for as long as no line has changed."""
+        code, out = run_cli(["demo"])
+        self.assertEqual(code, 0, out)
+        m = re.match(r"Chain head: line (\d+), ([0-9a-f]{64})\.\Z", out.splitlines()[-2])
+        self.assertIsNotNone(m, out.splitlines()[-2])
+        self.assertEqual(out.splitlines()[-1], "Keep a copy: `%s` prints this run's head again; a match means no "
+                                               "line changed." % paths.command("verify"))
+        (run,) = self.runs()
+        last = receipts.read_lines(os.path.join(run, "receipts.jsonl"))[-1]
+        self.assertEqual((int(m.group(1)), m.group(2)), (last["seq"], last["hash"]))
+        self.assertEqual(last["kind"], "summary")
+        code, verified = run_cli(["verify"])
+        self.assertEqual(code, 0, verified)
+        self.assertIn("Chain head: line %s, %s.\n" % m.group(1, 2), verified)
+        self.assertNotIn("had no recorded answer", out)    # the stand-in read every email of the day
+
     def test_the_demo_ends_with_the_owners_story_from_her_receipts(self):
         code, out = run_cli(["demo"])
         self.assertEqual(code, 0, out)
-        story_lines = out.partition("What Doris did for Shane")[2]        # her worker's own lines go to the terminal
+        # Her worker's own lines go to the terminal; the story wraps at its width, so compare it unwrapped.
+        story_lines = " ".join(out.partition("What Doris did for Shane")[2].split())
         self.assertIn("15 emails came in: 13 handled by her", story_lines)
         self.assertIn("2 held for Shane", story_lines)
         self.assertIn("0 human approvals", story_lines)
@@ -209,8 +262,9 @@ class Demo(Isolated):
         code, out = run_cli(["demo"])
         stopper.join()
         self.assertEqual(code, supervisor.EXIT_HALTED, out)           # the story never changes the exit code
-        self.assertIn("up to the stop, from her receipts.", out)
-        self.assertIn("Nothing more goes out until %s." % paths.command("resume"), out)
+        said = " ".join(out.split())        # the story wraps at the terminal's width, and where depends on the clock
+        self.assertIn("up to the stop, from her receipts.", said)
+        self.assertIn("Nothing more goes out until %s." % paths.command("resume"), said)
         (halted_run,) = self.runs()
         self.assertEqual(run_cli(["resume"])[0], 0)
         code, out = run_cli(["demo"])
@@ -318,6 +372,125 @@ class Demo(Isolated):
         code, out = run_cli(["demo"])
         self.assertEqual(code, supervisor.EXIT_REFUSED_HALT, out)
         self.assertFalse(os.path.exists(os.path.join(self.state, "sandbox", "runs")))
+
+
+MISS = ("result", {"call_seq": None, "ok": False, "source": "replayed", "error": cli.NO_RECORDED_ANSWER})
+SUMMARY = ("summary", {"handled": 0, "held": 1, "human_approvals": 0})
+
+
+class ClosingLines(unittest.TestCase):
+    """The demo's last lines (cli.closing_lines), from receipts written by hand with the real writer: what
+    they claim comes only from lines that verified, the how-to only at the end of a day, the head always
+    from this run's own file."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="doris-closing-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("ANTHROPIC_API_KEY", None)          # no key anywhere, as on a judge's fresh clone
+
+    def run_file(self, name, specs):
+        """runs/<name>/receipts.jsonl: one line per (kind, payload[, subject]), in sandbox mode."""
+        path = os.path.join(self.tmp, "runs", name, "receipts.jsonl")
+        writer = receipts.ReceiptWriter(path, name, "sandbox")
+        for spec in specs:
+            writer.write(spec[0], spec[1], subject=spec[2] if len(spec) > 2 else "",
+                         why={"code": "hold.no_model", "text": "Held."} if spec[0] in receipts.WHY_KINDS else None)
+        return path
+
+    def held(self, mid):
+        """One email held unread for want of a recorded answer: the miss, then the hold."""
+        return [("called", {"call": "model", "source": "replayed", "target": "a-model"}, mid), MISS + (mid,),
+                ("held", {"outcome": "hold:no_model"}, mid)]
+
+    HEAD = r"Chain head: line (\d+), ([0-9a-f]{64})\.\Z"
+
+    def test_a_finished_day_says_how_and_ends_on_this_runs_head(self):
+        path = self.run_file("model-replayed-sandbox-20261128T010000Z", self.held("a@x.example") + [SUMMARY])
+        out = cli.closing_lines(path, width=400)
+        self.assertEqual(out[0], "1 email had no recorded answer, so she held it unread. To have the model read "
+                                 "it, put ANTHROPIC_API_KEY in %s and run `%s` again; %s has the steps, and a way "
+                                 "with no key." % (paths.shown(os.path.join(paths.REPO, ".env")), paths.command("demo"),
+                                                   paths.shown(os.path.join(paths.SANDBOX, "README.md"))))
+        last = receipts.read_lines(path)[-1]
+        self.assertEqual(out[1], "Chain head: line %d, %s." % (last["seq"], last["hash"]))
+        self.assertEqual(out[2:], ["Keep a copy: `%s` prints this run's head again; a match means no line changed."
+                                   % paths.command("verify")])
+
+    def test_two_emails_are_them(self):
+        path = self.run_file("model-replayed-sandbox-20261128T010000Z",
+                             self.held("a@x.example") + self.held("b@x.example") + [SUMMARY])
+        self.assertTrue(cli.closing_lines(path, width=400)[0].startswith(
+            "2 emails had no recorded answer, so she held them unread. To have the model read them, put "))
+
+    def test_a_key_exported_empty_is_named_because_the_shell_wins_over_dot_env(self):
+        path = self.run_file("model-replayed-sandbox-20261128T010000Z", self.held("a@x.example") + [SUMMARY])
+        os.environ["ANTHROPIC_API_KEY"] = ""
+        said = cli.closing_lines(path, width=400)[0]
+        self.assertIn("set ANTHROPIC_API_KEY in your shell (it is set there now, but empty, and the shell wins "
+                      "over .env) and run `%s` again" % paths.command("demo"), said)
+        self.assertNotIn("put ANTHROPIC_API_KEY in", said)
+
+    def test_a_stopped_run_gets_its_head_and_no_how_to(self):
+        """After a stop the next `demo` is refused, and after `resume` it goes on with the same day and
+        never reads the held email again: "run demo again" would be untrue, so it is not said."""
+        path = self.run_file("model-replayed-sandbox-20261128T010000Z",
+                             self.held("a@x.example") + [("halted", {"cause": "cli"})])
+        out = cli.closing_lines(path, width=400)
+        self.assertEqual(len(out), 2, out)
+        self.assertRegex(out[0], self.HEAD)
+        self.assertNotIn("recorded answer", " ".join(out))
+
+    def test_the_run_that_finishes_a_stopped_day_counts_the_whole_day_and_gives_its_own_head(self):
+        self.run_file("model-replayed-sandbox-20261128T010000Z",
+                      self.held("a@x.example") + [("halted", {"cause": "cli"})])
+        second = self.run_file("model-replayed-sandbox-20261128T020000Z", self.held("b@x.example") + [SUMMARY])
+        out = cli.closing_lines(second, width=400)
+        self.assertTrue(out[0].startswith("2 emails had no recorded answer"), out[0])    # one in each run
+        last = receipts.read_lines(second)[-1]
+        self.assertEqual(out[1], "Chain head: line %d, %s." % (last["seq"], last["hash"]))
+        self.assertIn("this run's head", out[2])
+
+    def test_a_chain_that_does_not_verify_gets_no_line_at_all(self):
+        path = self.run_file("model-replayed-sandbox-20261128T010000Z", self.held("a@x.example") + [SUMMARY])
+        with open(path, "rb") as fh:
+            data = fh.read()
+        for name, changed in (("one byte", data.replace(b"hold:no_model", b"hold:no_modeL", 1)),
+                              ("CRLF", data.replace(b"\n", b"\r\n")),
+                              ("a torn tail", data + b'{"torn')):
+            with self.subTest(name), open(path, "wb") as fh:
+                fh.write(changed)
+            self.assertEqual(cli.closing_lines(path, width=400), [], name)
+        self.assertEqual(cli.closing_lines(os.path.join(self.tmp, "no-such-run", "receipts.jsonl")), [])
+
+    def test_only_a_replayed_miss_that_ended_as_a_no_model_hold_is_counted(self):
+        def lines(*specs):
+            return [{"kind": kind, "payload": payload, "subject": subject} for kind, payload, subject in specs]
+        miss = ("result", MISS[1], "a")
+        self.assertEqual(cli.held_unread(lines(miss, ("held", {"outcome": "hold:no_model"}, "a"))), 1)
+        self.assertEqual(cli.held_unread(lines(miss, miss, ("held", {"outcome": "hold:no_model"}, "a"))), 1)
+        # a miss whose email closed another way is not "held unread"
+        self.assertEqual(cli.held_unread(lines(miss, ("decided", {"outcome": "file"}, "a"))), 0)
+        self.assertEqual(cli.held_unread(lines(miss, ("held", {"outcome": "hold:money"}, "a"))), 0)
+        # a no-model hold from a live call that failed is not a missing recording
+        live = ("result", {"ok": False, "source": "live", "error": cli.NO_RECORDED_ANSWER}, "a")
+        refused = ("result", {"ok": False, "source": "replayed", "error": "HTTP 401"}, "a")
+        self.assertEqual(cli.held_unread(lines(live, ("held", {"outcome": "hold:no_model"}, "a"))), 0)
+        self.assertEqual(cli.held_unread(lines(refused, ("held", {"outcome": "hold:no_model"}, "a"))), 0)
+        # the hold has to be the same email's
+        self.assertEqual(cli.held_unread(lines(miss, ("held", {"outcome": "hold:no_model"}, "b"))), 0)
+
+    def test_a_wrap_never_cuts_a_command_and_follows_the_width_given(self):
+        text = "aaaa bbbb `one two three four` cccc"
+        self.assertEqual(cli._wrapped(text, 14), ["aaaa bbbb", "`one two three four`", "cccc"])
+        self.assertEqual(cli._wrapped(text, 400), [text])
+        path = self.run_file("model-replayed-sandbox-20261128T010000Z", self.held("a@x.example") + [SUMMARY])
+        narrow = cli.closing_lines(path, width=72)
+        self.assertTrue(all(len(line) <= 72 for line in narrow if not line.startswith("Chain head: ")), narrow)
+        self.assertIn("`%s`" % paths.command("demo"), "\n".join(narrow))
+        self.assertIn("`%s`" % paths.command("verify"), "\n".join(narrow))
 
 
 class KeyFromDotEnv(Isolated):
@@ -622,7 +795,59 @@ class Verify(Isolated):
     def test_ok_is_said_once(self):
         code, out = run_cli(["verify"])
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"\Aok: \d+ lines, every hash matches the line before it \([^()]*receipts\.jsonl\)\.\n\Z")
+        self.assertRegex(out, r"\Aok: \d+ lines, every hash matches the line before it \([^()]*receipts\.jsonl\)\.\n"
+                              + self.HEAD + r"\Z")
+
+    HEAD = (r"Chain head: line (\d+), ([0-9a-f]{64})\.\nA match with a copy kept earlier, such as the one `[^`]+` "
+            r"printed, means no line has changed since\.\n")
+
+    def head(self, out):
+        """(line, hash) from verify's output."""
+        m = re.search(self.HEAD, out)
+        self.assertIsNotNone(m, out)
+        return int(m.group(1)), m.group(2)
+
+    def test_the_head_is_the_last_lines_number_and_hash(self):
+        code, out = run_cli(["verify"])
+        self.assertEqual(code, 0, out)
+        last = receipts.read_lines(self.path)[-1]
+        self.assertEqual(self.head(out), (last["seq"], last["hash"]))
+        result, lines = receipts.verified_lines(self.path, finished=True)
+        self.assertTrue(result.ok)
+        self.assertEqual(lines, receipts.read_lines(self.path))
+        self.assertEqual(receipts.head_of(lines), (last["seq"], last["hash"]))
+        self.assertIn("the one `%s` printed" % paths.command("demo"), out)
+
+    def test_a_file_rewritten_whole_and_rehashed_verifies_but_its_head_is_no_longer_the_one_printed(self):
+        """The chain's limit, as SAFETY.md states it: it has no key and no anchor outside the file. Change
+        one send, work out every hash after it again, and `verify` says ok. What gives the rewrite away
+        is the head: it is not the one the run printed."""
+        _code, before = run_cli(["verify"])
+        lines = receipts.read_lines(self.path)
+        at = next(i for i, l in enumerate(lines) if l["kind"] == "called" and l["payload"].get("call") == "send")
+        lines[at]["payload"]["message_id"] = "<rewritten@elsewhere.example>"
+        prev = lines[at]["prev"]
+        for line in lines[at:]:
+            line["prev"] = prev
+            line.pop("hash")
+            line["hash"] = prev = hashlib.sha256(prev.encode("ascii") + receipts.canonical(line)).hexdigest()
+        copy = os.path.join(self.tmp, "rewritten.jsonl")
+        with open(copy, "wb") as fh:
+            fh.write(b"".join(receipts.canonical(l) + b"\n" for l in lines))
+        code, after = run_cli(["verify", copy])
+        self.assertEqual(code, 0, after)
+        self.assertEqual(self.head(after)[0], self.head(before)[0])         # the same number of lines
+        self.assertNotEqual(self.head(after)[1], self.head(before)[1])      # and another head
+
+    def test_a_chain_that_does_not_verify_prints_no_head(self):
+        copy, _n = self.changed_copy("copy.jsonl")
+        code, out = run_cli(["verify", copy])
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("Chain head", out)
+        result, lines = receipts.verified_lines(copy, finished=True)
+        self.assertFalse(result.ok)
+        self.assertEqual(lines, [])                 # no line of a chain that does not verify is handed on
+        self.assertIsNone(receipts.head_of(lines))
 
     def test_a_torn_tail_moved_aside_is_noted_after_the_ok(self):
         path = os.path.join(self.tmp, "runs", "r", "receipts.jsonl")
@@ -633,7 +858,8 @@ class Verify(Isolated):
         code, out = run_cli(["verify", path])
         self.assertEqual(code, 0, out)
         self.assertRegex(out, r"\Aok: 3 lines, every hash matches the line before it \([^()]*\)\. "
-                              r"Torn tail moved aside at seq 2\.\n\Z")
+                              r"Torn tail moved aside at seq 2\.\n" + self.HEAD + r"\Z")
+        self.assertEqual(self.head(out)[0], 3)
 
     def test_the_broken_seq_is_said_once(self):
         copy, _n = self.changed_copy("copy.jsonl")
