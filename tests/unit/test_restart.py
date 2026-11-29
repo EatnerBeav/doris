@@ -240,6 +240,29 @@ class DirectBooking(Restart):
         self.assertEqual(self.closing(s2, "priya"), ["offer"])
 
 
+class ItsBookingCancelledWhileDown(Restart):
+    """A message read again whose own booking her ledger already shows cancelled: it is never booked
+    again, and the hold says what happened, never "the model was unsure" (perfection.md, item 18)."""
+    names = ("01-priya-request.eml",)
+    PRIYA = "priya@northwind.example"
+
+    def cancelled_meanwhile(self):
+        led = ledger_mod.Ledger(os.path.join(self.state, "ledger.sqlite"))
+        try:
+            (b,) = led.bookings_for_thread(led.unprocessed_messages()[0]["thread_key"])
+            led.set_booking_state(b["booking_id"], "cancelled")
+        finally:
+            led.close()
+
+    def test_it_is_held_with_an_error_line_that_names_the_state(self):
+        s2 = self.crash_then_run(loop._Run, "reply", lambda self_, e, f, template, *a, **k: template == "T1",
+                                 between=self.cancelled_meanwhile)
+        self.assertEqual(self.templates_sent(self.PRIYA), [])
+        self.assertEqual(self.closing(s2, "priya"), ["hold:internal_error"])
+        errors = [l["payload"] for l in receipts.read_lines(s2.receipts_path) if l["kind"] == "error"]
+        self.assertEqual([(p["step"], p["state"]) for p in errors], [("resume_booking", "cancelled")])
+
+
 class NewerMailWhileDown(Restart):
     """A message a kill left part way, and a newer one from the same sender on its thread arrives
     before the restart: the first is finished before the newer one runs, never superseded with its
@@ -253,8 +276,10 @@ class NewerMailWhileDown(Restart):
         s2 = self.crash_then_run(loop._Run, "reply", lambda self_, e, f, template, *a, **k: template == "T1",
                                  between=lambda: add(self.root, "01b-priya-follow-up.eml",
                                                      SameBatchFollowUp.FOLLOW_UP, {"forwarded": "yes"}))
-        self.assertEqual(self.templates_sent(self.PRIYA), ["T1", "T18"])
+        # the newer mail names one free time: that time is booked first, then the first booking comes off
+        self.assertEqual(self.templates_sent(self.PRIYA), ["T1", "T5"])
         self.assertEqual(self.closing(s2, "priya"), ["book", "move"])
+        self.assertEqual(len(self.events()), 1, self.events())
 
 
 class PickedOffer(Restart):
@@ -689,9 +714,16 @@ class DirectAtATimeOnceOffered(Restart):
 
 class CancelAndMove(Restart):
     """Her booking came off the calendar, then the kill: the reply goes on, never "a booking she
-    does not have", and nothing is booked or removed twice."""
+    does not have", and nothing is booked or removed twice. The move here names no one clear time,
+    so it is the cancel plus her times (T18); a move to one clear time is tests/unit/test_move.py."""
     names = ("01-priya-request.eml", "08-priya-move.eml")
     PRIYA = "priya@northwind.example"
+
+    def setUp(self):
+        super().setUp()
+        edit(self.root, "08-priya-move.eml", lambda r: r.replace(
+            b"Could we move to Thursday December 3 at 4:00 PM Central instead?",
+            b"Could we move our call to another day?"))
 
     def test_a_move_killed_after_her_booking_came_off_before_the_reply(self):
         s2 = self.crash_then_run(loop._Run, "reply", lambda self_, e, f, template, *a, **k: template == "T18")
@@ -708,7 +740,7 @@ class CancelAndMove(Restart):
 
     def test_a_cancel_killed_after_her_booking_came_off_before_the_reply(self):
         edit(self.root, "08-priya-move.eml", lambda r: r.replace(
-            b"Something came up. Could we move to Thursday December 3 at 4:00 PM Central instead?",
+            b"Something came up. Could we move our call to another day?",
             b"Something came up, so I need to cancel our call. Sorry about that."))
         s2 = self.crash_then_run(loop._Run, "reply", lambda self_, e, f, template, *a, **k: template == "T10")
         self.assertEqual(self.templates_sent(self.PRIYA), ["T1", "T10"])

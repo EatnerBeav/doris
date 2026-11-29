@@ -225,7 +225,8 @@ def build(lines):
         elif kind in ("decided", "held") and "outcome" in p and subject:
             m = message(subject, line)
             m.close = line
-            if p.get("outcome") == "book" and isinstance(p.get("booking_id"), str):
+            booked = p.get("outcome") == "book" or (p.get("outcome") == "move" and p.get("template") == "T5")
+            if booked and isinstance(p.get("booking_id"), str):     # a move to one clear time books it (ruling 7)
                 b = _booking(bookings, p["booking_id"], subject)
                 b["written"] = b["booked"] = True
         elif kind == "halted":
@@ -387,7 +388,7 @@ def _booked_slot(m):
     """A booking's start and end from her confirmation's own slots, when no read-back recorded them."""
     for line, _found in m.replies:
         s = _payload(line).get("slots")
-        if isinstance(s, dict) and _payload(line).get("target") == "T1":
+        if isinstance(s, dict) and _payload(line).get("target") in ("T1", "T5"):
             start = _time(s.get("start"))
             d = _int(s.get("duration"))
             d = d if d is not None and 0 < d <= MAX_MINUTES else None
@@ -471,6 +472,13 @@ def _told(m, booked):
         if code in FIXED:
             return FIXED[code], booked
         return "Offered %s" % n, booked
+    if outcome == "move" and p.get("template") == "T5":
+        # ruling 7: one clear time, booked first, then the booking it took the place of removed
+        left = _time(s.get("old_start"))
+        which = "the earlier booking" if booked else ("their %s booking" % _full(left) if left else "their booking")
+        head = "Asked to move to %s: she booked it" % _full(start) if start else "Asked to move: she booked the new time"
+        return "%s, then removed %s%s" % (
+            head, which, " (finished after a restart)" if code == "policy.resume_move" else ""), True
     if outcome in ("move", "cancel"):
         which = "that booking" if booked else ("their %s booking" % _full(start) if start else "their booking")
         if outcome == "move":

@@ -35,11 +35,11 @@ OFFER_CODES = frozenset({
     "policy.offer_no_clear_time", "policy.offer_conflict", "policy.offer_one_slot", "policy.pick_resend",
     "policy.pick_before_offer",
     "policy.stale_pick_reoffer", "policy.decline_second_offer", "policy.move_cancel_offer",
-    "policy.collision_reoffer",
+    "policy.collision_reoffer", "policy.move_conflict",
 })
 CLOSE_CODES = frozenset({
     "policy.book_clear_time", "policy.pick_books", "policy.yes_books", "policy.pick_plus_question",
-    "policy.no_thanks_close", "policy.cancel_own",
+    "policy.no_thanks_close", "policy.cancel_own", "policy.move_book_first", "policy.resume_move",
 })
 STOP_CODES = frozenset({"screen.stop", "policy.suppress_opt_out"})
 # A hold whose sender was never recorded is listed by this, never by its message key (a Message-ID

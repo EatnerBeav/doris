@@ -179,7 +179,8 @@ def find_slots(events: Sequence[Event], now: _dt.datetime, length_min: int, coun
                exclude_starts: Iterable = (), first: Iterable = (),
                steer_day: Union[_dt.date, Iterable[_dt.date], None] = None,
                steer_window: Optional[Tuple[_dt.time, _dt.time]] = None,
-               steer_zone: Optional[str] = PACIFIC, derived: Iterable = ()) -> List[Slot]:
+               steer_zone: Optional[str] = PACIFIC, derived: Iterable = (),
+               moving: Optional[str] = None) -> List[Slot]:
     """Up to `count` slots of `length_min` minutes, each bookable and not busy, in offer order:
 
     1. the sender's own candidates (`first`: instants or Slots), in the order given, when
@@ -202,6 +203,12 @@ def find_slots(events: Sequence[Event], now: _dt.datetime, length_min: int, coun
     read in `steer_zone` (the sender's zone, else Pacific). The list is the sender's own times,
     then the named days' slots in time order, then the rest in time order. An empty list means
     no available slot in the next 30 days: a hold.
+
+    `moving` is the UID of her own event a move is about to take off (ruling 7, "their time
+    first if free"). Only the sender's own candidates (1) are judged as if it were already off:
+    a time that meeting alone stands in the way of is theirs to have. Her own slots (2 and 3)
+    and the derived candidates are judged with it still there, so she never offers the very
+    time being moved away from.
     """
     now = _aware(now, "now")
     if isinstance(length_min, bool) or not isinstance(length_min, int) or \
@@ -211,6 +218,7 @@ def find_slots(events: Sequence[Event], now: _dt.datetime, length_min: int, coun
     if count <= 0:
         return []
     events = list(events)
+    theirs = events if moving is None else [ev for ev in events if ev.uid != moving]
     length = _dt.timedelta(minutes=length_min)
     taken = {_start_of(s, "excluded start") for s in exclude_starts}
     zone = steer_zone or PACIFIC
@@ -227,7 +235,7 @@ def find_slots(events: Sequence[Event], now: _dt.datetime, length_min: int, coun
             break
         start = _start_of(candidate, "candidate start")
         slot = Slot(start, start + length)
-        if start not in taken and available(events, slot, now, written=True)[0]:
+        if start not in taken and available(theirs, slot, now, written=True)[0]:
             take(slot)
     if chosen:
         for candidate in derived:

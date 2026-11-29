@@ -7,7 +7,8 @@ model's class, one row at a time. No I/O. The loop gathers the facts (screens, t
 model's answer, the parser, the thread's state from the ledger) and acts on the plan
 through the gate. Slots are computed by the loop from the calendar; `offer_form` picks
 the template once their number is known, and `on_unavailable` turns a booking whose
-slot failed its re-check into the offer the table gives for that case.
+slot failed its re-check into the offer the table gives for that case (`on_move_unavailable`
+does the same for a move to a named time).
 """
 
 import datetime as _dt
@@ -15,10 +16,13 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import FrozenSet, List, Optional, Tuple
 
+from . import caps
 from .why import why as _why
 
+# Every action a Plan can carry. The loop acts on these and no others: one not listed here is a bug
+# and holds the message (loop.act).
 ACTIONS = ("book", "offer", "resend", "cancel", "move", "file", "silent", "suppress", "hold", "close",
-           "thread_held")
+           "thread_held", "replied")
 
 # Classes she would act on. Group mail and mail on her thread from an address she never
 # wrote to hold these (rulings 15 and 18); what she would only file is filed.
@@ -84,9 +88,10 @@ class Plan:
     action: str
     outcome: str                        # the closing line's word (A.2)
     why: dict
-    template: Optional[str] = None      # set for resend (T12) and cancel (T10); offers get theirs from offer_form
+    template: Optional[str] = None      # set for resend (T12), cancel (T10) and a move to one clear time (T5);
+                                        # offers get theirs from offer_form
     hold_code: Optional[str] = None
-    slot: Optional[object] = None       # shapes.Slot to book
+    slot: Optional[object] = None       # shapes.Slot to book (for a move: the one clear time it moves to)
     direct: bool = False                # a direct booking (G10 applies)
     offer_id: Optional[int] = None      # the offer a pick or yes books from
     offer_family: Optional[str] = None  # T2 | T3 | T4 | T18
@@ -94,10 +99,9 @@ class Plan:
     first: Tuple = ()                   # the sender's own bookable times, offered first
     derived: Tuple = ()                 # D5's times on a weekday written apart from them: on her grid, after
     asked: Optional[_dt.datetime] = None  # T4's [asked time]
-    length_min: int = 30
+    length_min: int = caps.DEFAULT_LENGTH_MIN
     side_question: Optional[str] = None  # ruling 14: code-copied text for the digest's "Also asked" line
-    booking_id: Optional[str] = None    # cancel and move
-    pick_kind: Optional[str] = None
+    booking_id: Optional[str] = None    # cancel and move: her booking that comes off
 
 
 def _hold(code, **slots):
@@ -105,7 +109,7 @@ def _hold(code, **slots):
 
 
 def _length(parse):
-    return getattr(parse, "length_min", 30) or 30
+    return getattr(parse, "length_min", caps.DEFAULT_LENGTH_MIN) or caps.DEFAULT_LENGTH_MIN
 
 
 def _own_readings(parse):
@@ -149,7 +153,7 @@ def _new_request(f):
         start = parse.instant_utc
         return Plan(action="book", outcome="book", why=_why("policy.book_clear_time"),
                     slot=_slot(start, _length(parse)), direct=True, length_min=_length(parse))
-    if f.thread.offer_count >= 2:
+    if f.thread.offer_count >= caps.OFFERS_PER_THREAD_EVER:
         return _hold("hold.third_offer")
     return _offer(parse, f.model_agrees)
 
@@ -163,7 +167,7 @@ def _all_open_slots(thread):
     out = []
     for o in thread.open_offers:
         for s in o["slots"]:
-            out.append((o["id"], s, o.get("length_min", 30)))
+            out.append((o["id"], s, o.get("length_min", caps.DEFAULT_LENGTH_MIN)))
     return out
 
 
@@ -193,20 +197,18 @@ def _two_lists():
     """Fable review of PR #42, finding 2: a number or a bare yes names a time only by its place in a
     list, and while her nudge is in doubt there are two lists it could mean. They get the open times
     again (T12, no new offer record), never a booking. A time they write out still books."""
-    return Plan(action="resend", outcome="offer", why=_why("policy.pick_resend", rule="ambiguous"), template="T12",
-                pick_kind="ambiguous")
+    return Plan(action="resend", outcome="offer", why=_why("policy.pick_resend", rule="ambiguous"), template="T12")
 
 
 def _aware(t):
     return isinstance(t, _dt.datetime) and t.tzinfo is not None and t.utcoffset() is not None
 
 
-def _before_offer(kind):
+def _before_offer():
     """Fable review 2 of PR #3, finding B: a pick by number or a yes names a slot only by its place in an
     offer, so one that reached her before her newest offer went out cannot be answering that offer. It
     gets the open offer again (T12, no new offer record), never a booking."""
-    return Plan(action="resend", outcome="offer", why=_why("policy.pick_before_offer"), template="T12",
-                pick_kind=kind)
+    return Plan(action="resend", outcome="offer", why=_why("policy.pick_before_offer"), template="T12")
 
 
 def _pick(f):
@@ -222,19 +224,18 @@ def _pick(f):
             if _nudge_in_doubt(t):
                 return _two_lists()
             if not _after_newest_offer(f):
-                return _before_offer("matched_slot")
+                return _before_offer()
         if offer is not None:
             oid, s, length = offer
             code = "policy.pick_plus_question" if f.answer.side_question and f.answer.side_question_text else None
             plan = Plan(action="book", outcome="book",
                         why=_why(code) if code else _why("policy.pick_books", n=pk.slot_index + 1),
-                        slot=s, offer_id=oid, length_min=length, pick_kind="matched_slot")
+                        slot=s, offer_id=oid, length_min=length)
             if code:
                 plan.side_question = f.answer.side_question_text
             return plan
     kind = pk.kind if pk is not None and pk.kind in ("none", "ambiguous", "near_miss") else "none"
-    return Plan(action="resend", outcome="offer", why=_why("policy.pick_resend", rule=kind), template="T12",
-                pick_kind=kind)
+    return Plan(action="resend", outcome="offer", why=_why("policy.pick_resend", rule=kind), template="T12")
 
 
 def _offer_holding(thread, index):
@@ -251,20 +252,19 @@ def _yes(f):
     if len(flat) == 1 and _nudge_in_doubt(t):
         return _two_lists()             # a yes to the one time her nudge listed, or to the offer's several
     if len(flat) == 1 and not _after_newest_offer(f):
-        return _before_offer("yes_single")
+        return _before_offer()
     if len(flat) == 1:
         oid, s, length = flat[0]
         return Plan(action="book", outcome="book", why=_why("policy.yes_books"), slot=s, offer_id=oid,
-                    length_min=length, pick_kind="yes_single")
+                    length_min=length)
     if not flat:
         return _pick(f)                 # nothing open: a move while her booking stands, else a new request
-    return Plan(action="resend", outcome="offer", why=_why("policy.pick_resend", rule="multiple"), template="T12",
-                pick_kind="multiple")
+    return Plan(action="resend", outcome="offer", why=_why("policy.pick_resend", rule="multiple"), template="T12")
 
 
 def _decline(f):
     t = f.thread
-    if t.offer_count >= 2:
+    if t.offer_count >= caps.OFFERS_PER_THREAD_EVER:
         return _hold("hold.third_offer")
     if t.offer_count == 0:
         return _new_request(f)
@@ -274,8 +274,8 @@ def _decline(f):
 
 def _open_length(thread):
     for o in thread.open_offers:
-        return o.get("length_min", 30)
-    return 30
+        return o.get("length_min", caps.DEFAULT_LENGTH_MIN)
+    return caps.DEFAULT_LENGTH_MIN
 
 
 def _cancel(f):
@@ -286,30 +286,55 @@ def _cancel(f):
                 booking_id=b["booking_id"])
 
 
+def _move_length(parse, booking):
+    """Ruling 5 for a move: the length the sender wrote in this message, else the length the meeting
+    already has. A move changes its time, not its length."""
+    slot = booking.get("slot")
+    if getattr(parse, "length_source", None) == "written" or slot is None:
+        return _length(parse)
+    return int((slot.end_utc - slot.start_utc).total_seconds() // 60)
+
+
 def _move(f):
+    """Ruling 7. Only her own booking for this sender on this thread moves. One time that passes
+    ruling 2 (the parser's verdict and the model's agreement, as for a direct booking) is booked
+    first, then hers is removed, one reply (T5): the loop re-checks the time, and if it is not
+    available the plan becomes on_move_unavailable's. Any other move is a cancel plus a fresh
+    offer (T18), the sender's own times first."""
     t = f.thread
     b = t.live_booking
     if b is None or b.get("sender") != f.sender:
         return _hold("hold.not_in_ledger")
-    if t.offer_count >= 2:
+    parse = f.parse
+    rule = getattr(parse, "length_rule", None)
+    if rule in LENGTH_HOLDS:                    # ruling 5, as for a new request: nothing is cancelled
+        return _hold(LENGTH_HOLDS[rule], rule=rule)
+    length = _move_length(parse, b)
+    first, derived = _own_readings(parse), _derived_readings(parse)
+    if parse is not None and parse.verdict == "book" and f.model_agrees and parse.instant_utc is not None:
+        # T5 is no offer, so the thread's two offers do not stand in its way
+        return Plan(action="move", outcome="move", why=_why("policy.move_book_first"), template="T5",
+                    offer_family="T18", booking_id=b["booking_id"], slot=_slot(parse.instant_utc, length),
+                    direct=True, first=first, derived=derived, length_min=length)
+    if t.offer_count >= caps.OFFERS_PER_THREAD_EVER:
         return _hold("hold.third_offer")       # nothing is cancelled: the booking stands
     # Offering needs no B11 (that is for booking straight away): the parser's kept readings go
     # first, and the loop's slot search keeps them only if they are available.
     return Plan(action="move", outcome="move", why=_why("policy.move_cancel_offer"), offer_family="T18",
-                booking_id=b["booking_id"], first=_own_readings(f.parse), derived=_derived_readings(f.parse),
-                exclude_offered=False, length_min=_length(f.parse))
+                booking_id=b["booking_id"], first=first, derived=derived, exclude_offered=False, length_min=length)
 
 
 # The closing word for a message whose reply already went out (its template says what it did).
 REPLIED_OUTCOMES = {"T1": "book", "T2": "offer", "T13": "offer", "T4": "offer", "T12": "offer", "T3": "reoffer",
-                    "T10": "cancel", "T18": "move"}
+                    "T10": "cancel", "T18": "move", "T5": "move"}
 
 
 def _resume(f):
     """Ruling 8 and A3: a message read again after a kill or a stop keeps what it already did, before
     the thread or the model can say anything else. Its hold stands (one notice), a reply already in
-    Sent ends it, and its booking is looked up by its ID, never planned or made again. None: nothing
-    of its own is written down, so the table below decides."""
+    Sent ends it, and its booking is looked up by its ID, never planned or made again: one written
+    down to take another's place (`moves`, ruling 7) finishes that move, so the old booking still
+    comes off. None: nothing of its own is written down, so the table below decides."""
     if f.own_hold is not None:
         code = f.own_hold
         return Plan(action="hold", outcome="hold:" + code[len("hold."):], why=_why("policy.resume_hold"),
@@ -320,6 +345,10 @@ def _resume(f):
         return Plan(action="replied", outcome=REPLIED_OUTCOMES.get(f.own_reply, "offer"),
                     why=_why("policy.resume_sent", template=f.own_reply), template=f.own_reply)
     b = f.own_booking
+    if b is not None and b.get("moves"):
+        return Plan(action="move", outcome="move", why=_why("policy.resume_move"), template="T5",
+                    offer_family="T18", booking_id=b["moves"], slot=b["slot"], direct=True,
+                    first=_own_readings(f.parse), derived=_derived_readings(f.parse), length_min=b["length_min"])
     if b is not None:
         answer = f.answer
         question = (answer.side_question_text if answer is not None and answer.ok and answer.side_question
@@ -435,7 +464,7 @@ def on_unavailable(plan, rule, thread):
     or went busy gets T4 with fresh times, which is a new offer. Either way a third offer on
     the thread is a hold.
     """
-    if thread.offer_count >= 2:
+    if thread.offer_count >= caps.OFFERS_PER_THREAD_EVER:
         return _hold("hold.third_offer")
     if plan.direct:
         return Plan(action="offer", outcome="offer", why=_why("policy.offer_conflict", rule=rule),
@@ -450,11 +479,26 @@ def on_collision(plan, thread):
     """Another event landed between her re-check and her write (rulings 4 and 8). Her own event
     is already removed; she offers fresh times with T4, naming the time that was asked for.
     A picked slot's times are never offered again. A third offer on the thread is a hold."""
-    if thread.offer_count >= 2:
+    if thread.offer_count >= caps.OFFERS_PER_THREAD_EVER:
         return _hold("hold.third_offer")
     return Plan(action="offer", outcome="offer" if plan.direct else "reoffer",
                 why=_why("policy.collision_reoffer"), offer_family="T4", exclude_offered=not plan.direct,
                 asked=plan.slot.start_utc if plan.slot else None, length_min=plan.length_min)
+
+
+def on_move_unavailable(plan, rule, thread):
+    """A move to one clear time that is not bookable or not available when she goes to book it, or
+    that another event took between her re-check and her write (rulings 4 and 7): the rest of ruling
+    7, cancel, then offer (T18), the sender's own times first if they are available by then. Nothing
+    of hers stands at the new time. Her old booking comes off only once there are times to offer; a
+    third offer on the thread is a hold and it stands. rule is None when the message is read again
+    after a kill and its own cancel of the old booking was already under way: that goes on as the
+    plain cancel-and-offer row."""
+    if thread.offer_count >= caps.OFFERS_PER_THREAD_EVER:
+        return _hold("hold.third_offer")
+    why = _why("policy.move_conflict", rule=rule) if rule is not None else _why("policy.move_cancel_offer")
+    return Plan(action="move", outcome="move", why=why, offer_family="T18",
+                booking_id=plan.booking_id, first=plan.first, derived=plan.derived, length_min=plan.length_min)
 
 
 # --- the code money check (ruling 14) -----------------------------------------------------

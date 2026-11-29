@@ -60,7 +60,7 @@ CALENDAR_FAULTS = frozenset({"timeout-once", "timeout-twice", "read-fails", "slo
 MAIL_FAULTS = frozenset({"sent-unconfirmed"})
 TIMEOUT_FAULTS = frozenset({"timeout-once", "timeout-twice"})   # the calendar does not answer: a wait
 NEW_OFFER_TEMPLATES = frozenset({"T2", "T3", "T4", "T13", "T18"})   # each one is an offer record
-REPLY_TEMPLATES = ("T1", "T2", "T3", "T4", "T10", "T12", "T13", "T18")   # her one reply to a message
+REPLY_TEMPLATES = ("T1", "T2", "T3", "T4", "T5", "T10", "T12", "T13", "T18")   # her one reply to a message
 # Her own booking for a message that a kill or a stop left part way: picked up again, never made again.
 RESUMABLE_BOOKING_STATES = ("intent", "unconfirmed", "written", "confirmed", "collision_unresolved", "removed")
 NOTICE_WITHOUT_TIMES = frozenset({"hold.owner_mail", "hold.calendar_down", "hold.unknown_result", "hold.no_slot",
@@ -1181,7 +1181,8 @@ class _Run:
     def own_booking(self, e):
         """This message's own booking, written down and not settled: its slot, whether it was direct
         (kept with the booking; one recorded before the ledger kept it is direct when no offer on the
-        thread ever held its slot), the offer it came from and its length."""
+        thread ever held its slot), the offer it came from, its length, and for a move to one clear
+        time the booking it takes the place of (`moves`)."""
         own = ledger_mod.norm_id(e.key)
         mine = [b for b in self.ledger.bookings_for_thread(e.thread)
                 if ledger_mod.norm_id(b["message_key"]) == own and b["state"] in RESUMABLE_BOOKING_STATES]
@@ -1191,8 +1192,21 @@ class _Run:
         offer_id = None if direct is True else self.ledger.offer_holding(e.thread, slot)
         if direct is None:
             direct = offer_id is None
-        return {"slot": slot, "direct": direct, "offer_id": offer_id,
+        own_ = {"slot": slot, "direct": direct, "offer_id": offer_id,
                 "length_min": int((slot.end_utc - slot.start_utc).total_seconds() // 60)}
+        moves = self.moved_by(e, mine[-1]["booking_id"])
+        if moves is not None:
+            own_["moves"] = moves            # ruling 7: it was written to take this booking's place
+        return own_
+
+    def moved_by(self, e, own_bid):
+        """Her booking this message's move takes the place of (ruling 7): the one its `move` action
+        named in her ledger before anything was booked. None when this message is no move."""
+        for a in self.ledger.actions_for_message(e.key):
+            bid = a["detail"].get("booking_id")
+            if a["kind"] == "move" and bid and bid != own_bid and self.ledger.booking(bid) is not None:
+                return bid
+        return None
 
     def thread_state(self, e, s8):
         """The thread as policy sees it, before this message did anything (ruling 8: a kill can come
@@ -1240,6 +1254,8 @@ class _Run:
     def act(self, e, f, plan):
         self.plan_line(e, f, plan)
         a = plan.action
+        if a not in policy.ACTIONS:             # the one list of what a plan may ask for: anything else is a bug
+            raise ValueError("the policy table planned an action the loop does not know: %r" % (a,))
         if a in ("book", "offer", "resend", "cancel", "move") and e.action_id is None:
             e.action_id = self.ledger.enqueue_action(self.run_id, e.key, a, {
                 "template": plan.template or plan.offer_family, "booking_id": plan.booking_id, "thread": e.thread})
@@ -1295,8 +1311,11 @@ class _Run:
     def resume_booking(self, e, f, plan, b):
         """Ruling 8 after a restart. Never written: one more try, now that it is not blind. Written:
         read back, then T1 once (Sent is looked in first). Gone: held for the owner. A collision:
-        that path. A lookup that fails: held."""
+        that path. A lookup that fails: held. The booking a move to one clear time wrote down
+        (ruling 7) is picked up by the same steps: its own fresh try, and after the read-back her
+        old booking comes off before T5 goes."""
         bid, slot, state = b["booking_id"], b["slot"], b["state"]
+        moving = plan.action == "move"
         e.recovered = True
         if state in ("intent", "unconfirmed", "blocked"):
             try:
@@ -1305,7 +1324,7 @@ class _Run:
                 return self.hold_code(e, "hold.unknown_result", f)
             if there is None:
                 self.ledger.set_booking_state(bid, "intent")
-                return self.book_fresh(e, f, plan, bid)
+                return self.move_fresh(e, f, plan, bid) if moving else self.book_fresh(e, f, plan, bid)
             self.ledger.set_booking_state(bid, "written")
             state = "written"
         if state in ("written", "confirmed"):
@@ -1316,14 +1335,19 @@ class _Run:
             if there is None:
                 self.ledger.set_booking_state(bid, "gone")
                 return self.hold_code(e, "hold.owner_removed", f)
-            return self.confirm_booking(e, f, plan, bid, slot)
+            return self.finish_move(e, f, plan, bid, slot) if moving else self.confirm_booking(e, f, plan, bid, slot)
         if state == "collision_unresolved":
             return self.collision(e, f, plan, bid, slot)
         if state == "removed":
-            return self.act(e, f, policy.on_collision(plan, f.thread))
+            return self.after_collision(e, f, plan)
         if state == "gone":                 # marked gone just above, and a kill came before the hold closed
             return self.hold_code(e, "hold.owner_removed", f)
-        return self.hold_code(e, "hold.unsure", f)      # cancelled: never booked again
+        # cancelled, or being cancelled: her ledger says this message's own booking was taken off, so
+        # it is never booked again. No path of hers leads here; the error line says what she found.
+        self.error(e, "resume_booking", RuntimeError("this message's own booking is already %s in her ledger; "
+                                                     "it is not booked again" % (state,)),
+                   booking_id=bid, state=state)
+        return self.hold_code(e, "hold.internal_error", f)
 
     def drop_booking(self, bid):
         """A booking written down at intent and then not made: never written, so not live."""
@@ -1424,6 +1448,13 @@ class _Run:
             return self.hold_code(e, "hold.remove_failed", f)
         self.ledger.set_booking_state(bid, "removed")
         e.recovered = True
+        return self.after_collision(e, f, plan)
+
+    def after_collision(self, e, f, plan):
+        """Her event is off again after a clash: fresh times (T4). For a move to one clear time her
+        old booking still stands at this point, and what follows is the rest of ruling 7."""
+        if plan.action == "move":
+            return self.move_instead(e, f, plan, "overlap")
         return self.act(e, f, policy.on_collision(plan, f.thread))
 
     def offer(self, e, f, plan):
@@ -1452,11 +1483,11 @@ class _Run:
         if self.reply(e, f, template, tslots, offered=found, length=plan.length_min):
             self.close(e, "decided", plan.outcome, plan.why, template=template)
 
-    def find(self, events, now, plan, f, exclude):
+    def find(self, events, now, plan, f, exclude, moving=None):
         p = f.parse
         return slots.find_slots(events, now, plan.length_min, count=caps.SLOTS_PER_OFFER, exclude_starts=exclude,
                                 first=plan.first, steer_day=p.steer_day, steer_window=p.steer_window,
-                                steer_zone=p.zone or slots.PACIFIC, derived=plan.derived)
+                                steer_zone=p.zone or slots.PACIFIC, derived=plan.derived, moving=moving)
 
     def resend(self, e, f, plan):
         """T12: the same open offer again, in both zones; no new offer record. T12 states no length,
@@ -1476,14 +1507,20 @@ class _Run:
             self.close(e, "decided", "cancel", plan.why, template="T10", booking_id=bid)
 
     def move(self, e, f, plan):
-        """A move is a cancel plus a fresh offer (ruling 7): the times are worked out first."""
+        """Ruling 7. A move to one clear time (the plan names it) books that time first, then removes
+        hers, one reply: move_to. Any other move is a cancel plus a fresh offer: the times are worked
+        out first. The sender's own time is read as if the meeting being moved were already off, so
+        it is offered first when that meeting alone stood in its way; her own times are not, so she
+        never offers the very time being moved away from."""
+        if plan.slot is not None:
+            return self.move_to(e, f, plan)
         now, bid = self.now(), plan.booking_id
         slot = self.ledger.booking(bid)["slot"]
         try:
             events = self.read(e, now, now + WINDOW)
         except _CalendarDown as down:
             return self.hold_code(e, down.code, f)
-        found = self.find(events, now, plan, f, set())
+        found = self.find(events, now, plan, f, set(), moving=bid)
         template, hold = policy.offer_form("T18", len(found))
         if hold:
             return self.hold_code(e, hold, f)
@@ -1527,6 +1564,98 @@ class _Run:
             return False
         self.ledger.set_booking_state(bid, "cancelled")
         return True
+
+    # --- a move to one clear time (ruling 7 as amended, decision 114) ---------------------------
+    def move_to(self, e, f, plan):
+        """The new time is booked first, by the steps of any direct booking (rulings 2, 4 and 8: the
+        re-check right before the write, her ledger first, create-only, the read-back), then her old
+        booking comes off, then one reply (T5) says both. So the sender is never left with no
+        meeting: until the new one is read back clean, the old one stands untouched. A booking this
+        message already wrote down for the move (a kill or a stop came part way) is picked up where
+        it stopped, looked up by its ID first, never made again (resume_booking)."""
+        bid = booking_id(e.key, plan.slot)
+        if self.ledger.booking(bid) is not None:
+            return self.resume_booking(e, f, plan, self.ledger.booking(bid))
+        return self.move_fresh(e, f, plan, bid)
+
+    def move_instead(self, e, f, plan, rule):
+        """The rest of ruling 7 for a move to one clear time she cannot book first: cancel, then offer
+        (T18), their time first if it is available by then. rule is why (a word of slots.bookable's,
+        or "overlap"); None when her own cancel of the old booking was already under way."""
+        return self.act(e, f, policy.on_move_unavailable(plan, rule, f.thread))
+
+    def move_fresh(self, e, f, plan, bid):
+        """book_fresh for the time a move names. Her old booking has to be on the calendar by her
+        ledger (written or confirmed) for anything to be booked beside it, and it counts as busy like
+        any other event: a new time that overlaps the meeting being moved is not free to book first."""
+        now, slot, msg = self.now(), plan.slot, e.msg
+        old = self.ledger.booking(plan.booking_id)
+        if old is None or old["state"] not in ledger_mod.ON_CALENDAR_STATES + ("cancelling", "cancelled"):
+            self.drop_booking(bid)              # gone, or never hers to move: as the policy table holds it
+            return self.hold_code(e, "hold.not_in_ledger", f)
+        if old["state"] not in ledger_mod.ON_CALENDAR_STATES:
+            self.drop_booking(bid)              # this message's own cancel of it was under way before a kill
+            return self.move_instead(e, f, plan, None)
+        ok, rule = slots.bookable(slot, now, written=True)
+        if not ok:
+            self.drop_booking(bid)
+            return self.move_instead(e, f, plan, rule)
+        try:
+            busy = slots.busy(self.read(e, slot.start_utc, slot.end_utc), slot)
+        except _CalendarDown as down:
+            self.drop_booking(bid)
+            return self.hold_code(e, down.code, f)
+        if busy:
+            self.drop_booking(bid)
+            return self.move_instead(e, f, plan, "overlap")
+        self.ledger.record_booking(bid, e.key, e.thread, msg.from_addr, slot, now, run_id=self.run_id, direct=True)
+        event = ics.build_event(bid, slot, self.link(), "CONFIRMED", 0, now, None)
+        # "moves" names the one other live booking on the thread this write may stand beside (G12)
+        action = Action(kind="calendar_create", message_key=e.key, thread_key=e.thread,
+                        recipient_source="sender", booking_id=bid, span=slot, direct=True, ics=event,
+                        evidence={"parse_verdict": f.parse.verdict, "model_agrees": f.model_agrees,
+                                  "moves": old["booking_id"]})
+        g = self.check(e, action, f)
+        if not g.passed:
+            self.ledger.set_booking_state(bid, "blocked")
+            return self.blocked(e, f, g)
+        try:
+            self.create(e, bid, event)
+        except _CalendarDown as down:
+            return self.hold_code(e, down.code, f)
+        return self.finish_move(e, f, plan, bid, slot)
+
+    def finish_move(self, e, f, plan, bid, slot):
+        """The new event is written: read it back (held unless exactly as she wrote it; anything else
+        on its span takes it off again, and the move is the rest of ruling 7). Only then does her old
+        booking come off, through the gate and confirmed by a re-read (unbook), and only then T5,
+        once. A removal that cannot be confirmed holds the thread with both events standing and
+        nothing sent: the reply never says a move is done that is not."""
+        now, old_bid = self.now(), plan.booking_id
+        try:
+            mine, others = self.readback(e, bid, slot)
+        except _CalendarDown as down:
+            return self.hold_code(e, down.code, f)
+        if mine is not None and not _as_written(mine, slot):
+            self.error(e, "readback", CalendarError("her event read back other than she wrote it"),
+                       booking_id=bid)
+            return self.hold_code(e, "hold.internal_error", f)
+        if others:
+            return self.collision(e, f, plan, bid, slot)
+        if mine is None:
+            return self.hold_code(e, "hold.unknown_result", f)
+        self.ledger.set_booking_state(bid, "confirmed")
+        self.clean_readbacks.add(bid)
+        self.summary.bookings += 1
+        self.ledger.close_offers(e.thread, "booked")
+        old_slot = self.ledger.booking(old_bid)["slot"]
+        if not self.unbook(e, f, old_bid, old_slot):
+            return None
+        attach = ics.build_event(bid, slot, self.link(), "CONFIRMED", 0, now, "PUBLISH")
+        tslots = {"old_start": old_slot.start_utc, "start": slot.start_utc, "duration": plan.length_min,
+                  "zone": f.parse.zone}
+        if self.reply(e, f, "T5", tslots, ics=attach, booking_id=bid, moved_from=old_bid):
+            self.close(e, "decided", "move", plan.why, template="T5", booking_id=bid, moved_from=old_bid)
 
     # --- her calendar calls (one retry after a short wait) ------------------------------------
     def read(self, e, start, end, subject=None):
@@ -1648,6 +1777,8 @@ class _Run:
             open_offer_slots=lambda thread_key, sender: self.open_offer_slots(thread_key, sender, e),
             open_offers=lambda thread_key: led.open_offers(thread_key, self.now()), thread_held=led.thread_held,
             live_booking_for_thread=led.live_booking_for_thread,
+            live_bookings_for_thread=lambda thread_key: [b for b in led.bookings_for_thread(thread_key)
+                                                         if b["state"] in ledger_mod.LIVE_BOOKING_STATES],
             readback_clean=lambda bid: bid in self.clean_readbacks, model_ok=lambda: not self.model_down,
             meeting_link=self.link())
         g = gate.check(action, ctx)
@@ -1716,8 +1847,10 @@ class _Run:
         return self.hold(e, "hold.gate_blocked", why_mod.why("hold.gate_blocked", check=g.first_fail or "G16"), f)
 
     # --- sends ---------------------------------------------------------------------------------
-    def reply(self, e, f, template, tslots, ics=None, offered=None, booking_id=None, length=None):
-        """One template to the sender on their thread, the owner's blind copy on the envelope."""
+    def reply(self, e, f, template, tslots, ics=None, offered=None, booking_id=None, length=None, moved_from=None):
+        """One template to the sender on their thread, the owner's blind copy on the envelope.
+        moved_from (T5 only) is her booking the move took off: G15 reads it in her ledger before the
+        reply may say the move is done."""
         msg, now = e.msg, self.now()
         mid = compose.new_message_id(self.cfg.doris_addr, e.key, template, 1)
         try:
@@ -1726,10 +1859,12 @@ class _Run:
             self.error(e, "compose", exc, template=template)
             self.hold(e, "hold.gate_blocked", why_mod.why("hold.gate_blocked", check="G8"), f)
             return False
+        evidence = {"length_min": length} if length else {}
+        if moved_from is not None:
+            evidence["moved_from"] = moved_from
         action = Action(kind="send_reply", message_key=e.key, thread_key=e.thread, template=template,
                         slots=dict(tslots), to=[msg.from_addr], bcc=[self.cfg.owner_addr], recipient_source="sender",
-                        booking_id=booking_id, body_text=body, ics=ics,
-                        evidence={"length_min": length} if length else {})
+                        booking_id=booking_id, body_text=body, ics=ics, evidence=evidence)
         g = self.check(e, action, f)
         if not g.passed:
             self.blocked(e, f, g)
@@ -1910,7 +2045,8 @@ class _Run:
     def file_follow_up(self, e, template, zone=None, booking_id=None):
         """Brief 6.2: the follow-up, filed once her reply is found in Sent. For an offer (T2, T3, T4,
         T13, T18): its one nudge, dated caps.NUDGE_AFTER_BUSINESS_DAYS business days after the offer
-        went out. For a confirmation (T1): the check, every cycle until the meeting starts, that her
+        went out. For a confirmation (T1, or T5 for the time a move went to): the check, every cycle
+        until the meeting starts, that her
         booking is still on the calendar (ruling 17). Her ledger first, then one `decided` line naming
         the entry and its date (and an offer's expiry); the message's closing line and its terminal
         line name it too. Filed again (a restart read the message again) it is the same entry, and the
@@ -1931,7 +2067,8 @@ class _Run:
                             "message_id": compose._msgid(msg.message_id), "references": refs, "zone": zone})
                 entry = {"id": fid, "kind": "nudge", "due": due, "offer_id": offer["id"], "expires": offer["expires"]}
                 why_ = why_mod.why("followup.nudge_filed", when=due, expires=offer["expires"])
-            elif template == "T1" and booking_id is not None and self.ledger.booking(booking_id) is not None:
+            elif (template in gate.CONFIRMATIONS and booking_id is not None
+                  and self.ledger.booking(booking_id) is not None):
                 due = self.ledger.booking(booking_id)["slot"].start_utc
                 fid, new = self.ledger.file_followup(
                     "booking_check", e.thread, msg.from_addr, e.key, due, now, booking_id=booking_id,
@@ -2229,6 +2366,10 @@ class _Run:
         b = self.ledger.booking(fu["booking_id"])
         if b is None or b["state"] == "gone":
             rule = "gone"
+        elif b["state"] == "cancelling":
+            # her own delete was refused twice and its message is held: her event may still be on the
+            # calendar, so this is never "booking cancelled" (the re-check of PR #42)
+            rule = "cancel_unfinished"
         elif b["state"] not in ledger_mod.ON_CALENDAR_STATES:
             rule = "cancelled"
         elif b["slot"].start_utc <= self.now():
@@ -2317,6 +2458,7 @@ class _Run:
         why_ = why_mod.why("followup.nudge", n=len(kept))
         self.write("decided", {"step": "nudge", "action": "nudge", "template": "T9", "follow_up": self.entry_of(fu),
                                "thread": thread, "message": fu["message_key"], "sender": sender,
+                               "from_name": kept_.get("name") or "",
                                "kept": [_span(s) for s in kept],
                                "dropped": [_span(s) for s in offer["slots"] if s not in kept],
                                "checks": "this send passes the gate, G1 to G17, before it happens"}, why=why_)

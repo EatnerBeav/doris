@@ -55,7 +55,7 @@ class TheDemoDay(unittest.TestCase):
         self.assertEqual((s.handled, s.held, s.human_approvals), (13, 2, 0))
         self.assertEqual(self.story["headline"],
                          "15 emails came in: 13 handled by her (6 answered, 7 needed no reply), 2 held for Shane. "
-                         "1 meeting on his calendar. 0 human approvals.")
+                         "2 meetings on his calendar. 0 human approvals.")
 
     def test_needs_shane_lists_each_hold_with_its_approved_reason_and_when(self):
         needs = self.story["needs"]
@@ -64,16 +64,18 @@ class TheDemoDay(unittest.TestCase):
         self.assertEqual(needs["rows"], [["1:10 PM", "Elena Voss", "money, legal or a complaint"],
                                          ["2:20 PM", "Marcus Lee", "asks to add or write to another person"]])
 
-    def test_the_calendar_shows_only_the_booking_still_standing(self):
+    def test_the_calendar_shows_only_the_bookings_still_standing(self):
+        # Priya's first booking (Wed Dec 2, 11:00 AM) is not there: her move took it off
         cal = self.story["calendar"]
-        self.assertEqual(cal["title"], "On Shane's calendar (1), as sandbox files")
-        self.assertEqual(cal["rows"], [["Thu Dec 3, 9:00 AM Pacific, 30 min", "Marcus Lee"]])
+        self.assertEqual(cal["title"], "On Shane's calendar (2), as sandbox files")
+        self.assertEqual(cal["rows"], [["Thu Dec 3, 9:00 AM Pacific, 30 min", "Marcus Lee"],
+                                       ["Thu Dec 3, 2:00 PM Pacific, 30 min", "Priya Raman"]])
 
     def test_each_thread_is_told_in_plain_words(self):
         threads = dict((who, what) for who, what in self.story["threads"]["rows"])
         self.assertEqual(threads["Priya Raman"],
-                         "Asked for Wed Dec 2, 11:00 AM: booked. Asked to move: she cancelled that booking and "
-                         "offered 3 new times.")
+                         "Asked for Wed Dec 2, 11:00 AM: booked. Asked to move to Thu Dec 3, 2:00 PM: she booked "
+                         "it, then removed the earlier booking.")
         self.assertEqual(threads["Marcus Lee"],
                          "No exact time: offered 3 times. Picked Thu Dec 3, 9:00 AM from her times: booked (the "
                          "calendar timed out once; she retried). Held for Shane: asks to add or write to another "
@@ -94,7 +96,7 @@ class TheDemoDay(unittest.TestCase):
         self.assertEqual(self.story["threads"]["more"], "")
 
     def test_who_is_waiting_on_her_times_matches_the_digest(self):
-        self.assertEqual(self.story["waiting"], "Waiting to pick one of her times: Priya Raman, Sam Rivera.")
+        self.assertEqual(self.story["waiting"], "Waiting to pick one of her times: Sam Rivera.")
 
     def test_the_digest_line_comes_from_its_send_receipt(self):
         self.assertEqual(self.story["digest"], "Digest to Shane at 5:00 PM: \"Handled 13, held 2, human approvals "
@@ -102,7 +104,7 @@ class TheDemoDay(unittest.TestCase):
 
     def test_cost_and_gate(self):
         self.assertEqual(self.story["cost"], "Model calls 9, cost none (stub).")
-        self.assertEqual(self.story["gate"], "Gate: 14 checks on her sends and calendar writes, 0 blocked.")
+        self.assertEqual(self.story["gate"], "Gate: 15 checks on her sends and calendar writes, 0 blocked.")
 
     def test_the_scope_names_the_day_the_mode_and_the_zone(self):
         self.assertEqual(self.story["title"], "What Doris did for Shane")
@@ -117,8 +119,9 @@ class TheDemoDay(unittest.TestCase):
         self.assertEqual(p[2], self.story["headline"])
         self.assertIn("  1:10 PM  Elena Voss  money, legal or a complaint", p)
         self.assertIn("  Thu Dec 3, 9:00 AM Pacific, 30 min  Marcus Lee", p)
-        self.assertIn("  Priya Raman           Asked for Wed Dec 2, 11:00 AM: booked. Asked to move: she cancelled "
-                      "that booking and offered 3 new times.", p)
+        self.assertIn("  Thu Dec 3, 2:00 PM Pacific, 30 min  Priya Raman", p)
+        self.assertIn("  Priya Raman           Asked for Wed Dec 2, 11:00 AM: booked. Asked to move to Thu Dec 3, "
+                      "2:00 PM: she booked it, then removed the earlier booking.", p)
         self.assertEqual(p[-1], "Receipts: %d lines, chain verified." % len(self.lines))
         self.assertIn(self.story["digest"], p)
         self.assertIn(self.story["cost"] + " " + self.story["gate"], p)
@@ -214,6 +217,70 @@ def booked_day(found=True, name="Priya Raman", source="stub", cost=0.0):
     d.send("m1", "T1", {"start": "2026-12-02T19:00:00Z", "duration": 30, "zone": "Central"}, found=found)
     d.close("m1", "book", "policy.book_clear_time", template="T1", booking_id="doris-aaa")
     return d
+
+
+def moved_day(code="policy.move_book_first", created=True):
+    """Priya's booking, then her move to one clear time (ruling 7): the new time booked first, then the
+    old booking removed, one reply (T5). created False: the new event was written before a restart, so
+    this file only shows her looking it up."""
+    d = booked_day()
+    d.mail("m2", "Priya Raman", "priya@northwind.example", thread="m1")
+    d.model("m2")
+    if created:
+        d.check("m2", "calendar_create")
+        d.call("m2", "calendar_create", "doris-bbb", {"ok": True, "state": "written"}, attempt=1)
+    d.call("m2", "calendar_get", "doris-bbb", {"ok": True, "found": True, "booking_id": "doris-bbb",
+                                               "start": "2026-12-03T22:00:00Z", "end": "2026-12-03T22:30:00Z"},
+           attempt=1)
+    d.check("m2", "calendar_delete")
+    d.call("m2", "calendar_delete", "doris-aaa", {"ok": True}, attempt=1)
+    d.call("m2", "calendar_get", "doris-aaa", {"ok": True, "found": False}, attempt=1)
+    d.check("m2", "send_reply")
+    d.send("m2", "T5", {"old_start": "2026-12-02T19:00:00Z", "start": "2026-12-03T22:00:00Z", "duration": 30,
+                        "zone": "Central"})
+    d.close("m2", "move", code, template="T5", thread="m1", booking_id="doris-bbb", moved_from="doris-aaa")
+    return d
+
+
+class AMoveToOneClearTime(unittest.TestCase):
+    """Ruling 7 as amended: the new time is booked, then the old one removed, and the story says so."""
+
+    def test_the_thread_says_the_new_time_was_booked_and_the_earlier_booking_removed(self):
+        s = story.build(moved_day().lines)
+        self.assertEqual(s["threads"]["rows"], [[
+            "Priya Raman", "Asked for Wed Dec 2, 11:00 AM: booked. Asked to move to Thu Dec 3, 2:00 PM: she booked "
+                           "it, then removed the earlier booking."]])
+
+    def test_the_calendar_shows_the_new_time_alone_and_both_emails_were_answered(self):
+        s = story.build(moved_day().lines)
+        self.assertEqual(s["calendar"]["rows"], [["Thu Dec 3, 2:00 PM Pacific, 30 min", "Priya Raman"]])
+        self.assertIn("2 emails came in: 2 handled by her (2 answered, 0 needed no reply), 0 held for Shane. "
+                      "1 meeting on his calendar.", s["headline"])
+
+    def test_nobody_is_left_waiting_to_pick(self):
+        self.assertEqual(story.build(moved_day().lines)["waiting"], "")
+
+    def test_a_move_finished_after_a_restart_says_so_and_its_meeting_still_counts(self):
+        s = story.build(moved_day(code="policy.resume_move", created=False).lines)
+        self.assertEqual(s["threads"]["rows"][0][1],
+                         "Asked for Wed Dec 2, 11:00 AM: booked. Asked to move to Thu Dec 3, 2:00 PM: she booked "
+                         "it, then removed the earlier booking (finished after a restart).")
+        self.assertEqual(s["calendar"]["rows"], [["Thu Dec 3, 2:00 PM Pacific, 30 min", "Priya Raman"]])
+
+    def test_a_moved_meeting_with_no_read_back_in_this_file_takes_its_time_from_her_reply(self):
+        d = moved_day(created=False)
+        d.lines = [l for l in d.lines if not (l["payload"].get("target") == "doris-bbb"
+                                              or l["payload"].get("booking_id") == "doris-bbb" and l["kind"] == "result")]
+        s = story.build(d.lines)
+        self.assertEqual(s["calendar"]["rows"], [["Thu Dec 3, 2:00 PM Pacific, 30 min", "Priya Raman"]])
+
+    def test_a_move_on_a_thread_whose_first_booking_is_not_in_this_file_names_the_time_it_left(self):
+        d = moved_day()
+        d.lines = [l for l in d.lines if l["subject"] != "m1"]
+        s = story.build(d.lines)
+        self.assertEqual(s["threads"]["rows"][0][1],
+                         "Asked to move to Thu Dec 3, 2:00 PM: she booked it, then removed their Wed Dec 2, 11:00 AM "
+                         "booking.")
 
 
 class SmallDays(unittest.TestCase):

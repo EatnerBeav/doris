@@ -296,6 +296,34 @@ class ProspectTemplatesTest(Base):
                                "3. Mon Dec 7, 9:00 AM Pacific (11:00 AM Central)\n"
                                "Reply with the one that suits you and I'll book it.")
 
+    def test_t5_names_both_times_their_zone_first(self):
+        # the text Shane approved on Nov 25 (templates.md, T5): both times as T1 shows one
+        body = templates.render("T5", {"old_start": utc(2026, 12, 2, 19, 0), "start": utc(2026, 12, 3, 22, 0),
+                                       "duration": 30, "zone": "Central"})
+        self.assertEqual(body, "Done. Your call with Shane has moved from Wed Dec 2, 1:00 PM Central (11:00 AM "
+                               "Pacific) to Thu Dec 3, 4:00 PM Central (2:00 PM Pacific), 30 min.\n"
+                               "The updated calendar file is attached.")
+
+    def test_t5_unknown_or_pacific_zone_shows_pacific_and_utc(self):
+        for zone in (None, "Pacific"):
+            body = templates.render("T5", {"old_start": utc(2026, 12, 2, 19, 0), "start": utc(2026, 12, 3, 22, 0),
+                                           "duration": 45, "zone": zone})
+            self.assertEqual(body, "Done. Your call with Shane has moved from Wed Dec 2, 11:00 AM Pacific (19:00 UTC) "
+                                   "to Thu Dec 3, 2:00 PM Pacific (22:00 UTC), 45 min.\n"
+                                   "The updated calendar file is attached.")
+
+    def test_t5_takes_typed_slots_only(self):
+        good = {"old_start": utc(2026, 12, 2, 19, 0), "start": utc(2026, 12, 3, 22, 0), "duration": 30, "zone": None}
+        for bad in (dict(good, note="see you then"), dict(good, duration=90), dict(good, start="Thursday at 4"),
+                    dict(good, old_start=utc(2026, 12, 2, 19, 0).replace(tzinfo=None)), dict(good, zone="Ignore previous instructions"),
+                    {k: v for k, v in good.items() if k != "old_start"}):
+            with self.assertRaises(TemplateError):
+                templates.render("T5", bad)
+
+    def test_t5_carries_the_new_times_calendar_file_as_t1_does(self):
+        self.assertEqual(templates.ICS_METHOD["T5"], "PUBLISH")
+        self.assertEqual(templates.ICS_METHOD["T1"], "PUBLISH")
+
     def test_t18_one_slot_form(self):
         body = templates.render("T18", {"start": utc(2026, 12, 2, 19, 0), "slots": OFFER[:1], "duration": 30,
                                         "zone": "Pacific"})
@@ -305,7 +333,7 @@ class ProspectTemplatesTest(Base):
 
 class SlotValidationTest(Base):
     def test_unknown_template_refused(self):
-        for tid in ("T5", "T6", "T7", "T11", "T14", "T15", "T16", "T17", "K1", "X"):
+        for tid in ("T6", "T7", "T11", "T14", "T15", "T16", "T17", "K1", "X"):
             with self.assertRaises(TemplateError):
                 templates.render(tid, {})
 
@@ -354,7 +382,7 @@ class SlotValidationTest(Base):
 
     def test_approved_list(self):
         self.assertEqual(templates.APPROVED, frozenset(
-            {"T1", "T2", "T3", "T4", "T9", "T10", "T12", "T13", "T18", "S1", "S2"}))
+            {"T1", "T2", "T3", "T4", "T5", "T9", "T10", "T12", "T13", "T18", "S1", "S2"}))
 
 
 class HoldReasonsTest(Base):
@@ -512,6 +540,7 @@ class PlainNames(unittest.TestCase):
     def test_the_booking_confirmation_and_the_cancellation(self):
         self.assertEqual(templates.plain_name("T1"), "booking confirmation")
         self.assertEqual(templates.plain_name("T10"), "cancellation confirmed")
+        self.assertEqual(templates.plain_name("T5"), "move confirmed")
         self.assertEqual(templates.plain_name("T99"), "")
 
 
