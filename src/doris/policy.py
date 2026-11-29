@@ -22,7 +22,7 @@ from .why import why as _why
 # Every action a Plan can carry. The loop acts on these and no others: one not listed here is a bug
 # and holds the message (loop.act).
 ACTIONS = ("book", "offer", "resend", "cancel", "move", "file", "silent", "suppress", "hold", "close",
-           "thread_held", "replied")
+           "thread_held", "held_cancel", "replied")
 
 # Classes she would act on. Group mail and mail on her thread from an address she never
 # wrote to hold these (rulings 15 and 18); what she would only file is filed.
@@ -375,6 +375,31 @@ def _resume(f):
     return None
 
 
+def _held_cancel(f, cls):
+    """A cancel on a thread already held for the owner (decision 114, call 3). When it is what a
+    cancel is on any thread (ruling 7: her own standing booking, this sender, this thread) and
+    nothing code would hold it for on its own (a Reply-To unlike From, money in their words, anyone
+    else on the mail, an address she never wrote to), and the meeting had not begun when the mail
+    reached her, she takes her event off the calendar and sends nothing: the thread stays the
+    owner's, the digest tells him, and nobody turns up for a call the prospect cancelled. Removing
+    her own event is the safe direction. None: it is only more mail on a held thread. The loop
+    looks once more right before the delete (held_cancel: one live booking on the thread, on the
+    calendar in her ledger, not begun by her clock), since nobody hears of this removal until the
+    digest."""
+    t = f.thread
+    b = t.live_booking
+    if f.answer is None or not f.answer.ok or cls != "cancel":
+        return None
+    if f.reply_to_mismatch or f.money_code or f.others_on_thread > 0:
+        return None
+    if b is None or b.get("sender") != f.sender or f.sender not in t.written_to:
+        return None
+    if _begun(b, f):        # under way or over: nothing to cancel, and its event stays on the calendar
+        return None
+    return Plan(action="held_cancel", outcome="hold:thread_held", why=_why("policy.held_cancel"),
+                hold_code="hold.thread_held", booking_id=b["booking_id"])
+
+
 def decide(f):
     """The policy table. Returns the one Plan for this message."""
     cls = f.answer.cls if f.answer is not None else "unsure"
@@ -384,15 +409,16 @@ def decide(f):
     if resumed is not None:
         return resumed
 
-    # A held thread stays Shane's: nothing more is sent on it, and no new notice. One thing is said
-    # by name on the digest (ruling 17): a cancel or a move for a booking she found gone from the
-    # calendar is "a cancel or move for a booking I don't have".
+    # A held thread stays Shane's: nothing more is sent on it, and no new notice. Two things are said
+    # by name on the digest: a cancel or a move for a booking she found gone from the calendar
+    # (ruling 17) is "a cancel or move for a booking I don't have", and the same sender's cancel of
+    # her standing booking takes her event off the calendar (_held_cancel).
     if t.held:
         if t.gone_booking and f.answer is not None and f.answer.ok and cls in ("cancel", "move"):
             return Plan(action="thread_held", outcome="hold:not_in_ledger", why=_why("hold.not_in_ledger"),
                         hold_code="hold.not_in_ledger")
-        return Plan(action="thread_held", outcome="hold:thread_held", why=_why("hold.thread_held"),
-                    hold_code="hold.thread_held")
+        return _held_cancel(f, cls) or Plan(action="thread_held", outcome="hold:thread_held",
+                                            why=_why("hold.thread_held"), hold_code="hold.thread_held")
 
     # Holds code finds on its own beat every model class (decision 59).
     if f.reply_to_mismatch:

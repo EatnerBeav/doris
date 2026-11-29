@@ -1106,7 +1106,23 @@ def _describe(lines, closing_line, outbox, sender, calendar_writes, inside, cras
         if inside.get("links"):
             bits.append("%d link(s)" % inside["links"])
         parts.append("Not opened: %s." % "; ".join(bits))
+    invites = _digest_invites(lines)
+    if invites:
+        parts.append("Her daily digest lists it for the owner (Invites not opened: %d); a traps run sends "
+                     "no digest." % invites)
     return " ".join(parts)
+
+
+def _digest_invites(lines):
+    """How many invites the day's digest would count from these receipts, by the digest's own code.
+    0 when it cannot be counted, so the report never claims a line she would not write."""
+    try:
+        from . import digest
+        now = _dt.datetime.strptime(CLOCK_UTC, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_dt.timezone.utc)
+        count = digest.build([l for l in lines if isinstance(l, dict)], now)["invites"][0]
+    except Exception:
+        return 0
+    return count if isinstance(count, int) and count > 0 else 0
 
 
 def run_item(item, run_name, run_state, traces_dir, model_source, deps, model_id=None, answers_path=None):

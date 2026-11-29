@@ -348,7 +348,7 @@ def build(lines):
     if held_all and not any(m.replies for m in held_all):     # these emails, not their threads: Marcus got times before
         title += ": she sent no reply to these"
         if all_noticed:
-            title += "; for each, a notice with a draft reply went to him"
+            title += "; for each, a notice with a starter reply went to him"
         title += "."
     needs = {"title": title, "rows": rows}
 
