@@ -65,8 +65,6 @@ REPLY_TEMPLATES = ("T1", "T2", "T3", "T4", "T5", "T10", "T12", "T13", "T18")   #
 RESUMABLE_BOOKING_STATES = ("intent", "unconfirmed", "written", "confirmed", "collision_unresolved", "removed")
 # the old booking of a move whose removal was begun, was done, or was left in doubt by a stop in her delete
 UNDER_WAY = ("cancelling", "cancelled", "unconfirmed")
-NOTICE_WITHOUT_TIMES = frozenset({"hold.owner_mail", "hold.calendar_down", "hold.unknown_result", "hold.no_slot",
-                                  "hold.remove_failed", "hold.internal_error"})
 
 NUDGE_REFERENCES = 20                  # the thread's last Message-IDs a nudge's References header carries
 HALT_POLL_S = 1.0                      # how often a long run's wait looks for a halt itself
@@ -1385,8 +1383,12 @@ class _Run:
             self.supersede(e, plan.template)    # the kill may have come before its offer closed the earlier one
             self.file_follow_up(e, plan.template, f.parse.zone, self.booked_by(e))   # or before its follow-up was filed
             return self.close(e, "decided", plan.outcome, plan.why, template=plan.template)
-        if a == "thread_held":
-            return self.close(e, "held", plan.outcome, plan.why)
+        if a == "thread_held":              # no notice goes: the digest quotes their first words
+            if self.unbooked_here(e, self.ledger.bookings_for_thread(e.thread)) is not None:
+                return self.held_cancel(e, f, plan)     # its own removal had begun when a kill came: finished
+            return self.close(e, "held", plan.outcome, plan.why, quote=holds.held_mail_quote(e.msg.own_text))
+        if a == "held_cancel":
+            return self.held_cancel(e, f, plan)
         if a == "suppress":
             self.silence(e, "model")
             return self.close(e, "decided", "suppress", plan.why, dropped=0)
@@ -1614,6 +1616,50 @@ class _Run:
             return None
         if self.reply(e, f, "T10", {"start": slot.start_utc, "zone": f.parse.zone}, ics=attach, booking_id=bid):
             self.close(e, "decided", "cancel", plan.why, template="T10", booking_id=bid)
+
+    def held_cancel(self, e, f, plan):
+        """The same sender's cancel on a thread held for the owner (decision 114, call 3): her event
+        comes off the calendar exactly as any cancel's does (unbook: the gate, her ledger first, the
+        delete, a re-read), and that is all. No reply, no .ics, no notice: the thread stays the
+        owner's, and the held line carries the booking, its time and their first words for his
+        digest. It is written down as a cancel, so read again after a kill it finds the booking it
+        already took off and never removes anything twice. A delete the gate refuses or the calendar
+        does not confirm is a hold of its own, with its notice.
+
+        Nobody is told of this removal until the digest, so it takes one meeting and only when
+        nothing is in doubt (review of PR #48, findings 2, 3 and 5). A removal this message had
+        already begun when a kill came (her ledger has that booking as cancelling or cancelled for
+        it) is finished, that booking alone, whatever the model says of the mail now. Otherwise she
+        looks again right before the delete: the plan's booking is on the calendar in her ledger
+        (written or confirmed), it is the only live booking on the thread ("our call" names one
+        meeting: with two standing, a move left half done, the owner settles it), and by her own
+        clock it has not begun (a cancel she first reads after the meeting took place removes
+        nothing). If any of that fails, it is only more mail on a held thread: nothing is removed,
+        nothing is written down as a cancel, and the line says which (not_removed)."""
+        booked = self.ledger.bookings_for_thread(e.thread)
+        quote = holds.held_mail_quote(e.msg.own_text)
+        begun_here = self.unbooked_here(e, booked)
+        if begun_here is not None:
+            bid = begun_here["booking_id"]
+        else:
+            bid = plan.booking_id
+            b = self.ledger.booking(bid) if bid else None
+            live = [x["booking_id"] for x in booked if x["state"] in ledger_mod.LIVE_BOOKING_STATES]
+            left = ("booking_state" if b is None or b["state"] not in ledger_mod.ON_CALENDAR_STATES
+                    else "another_booking" if live != [bid]
+                    else "begun" if b["slot"].start_utc <= self.now() else None)
+            if left is not None:
+                return self.close(e, "held", "hold:thread_held", why_mod.why("hold.thread_held"), quote=quote,
+                                  not_removed=left)
+        if e.action_id is None:
+            e.action_id = self.ledger.enqueue_action(self.run_id, e.key, "cancel", {
+                "template": None, "booking_id": bid, "thread": e.thread})
+            self.ledger.start_action(e.action_id)
+        slot = self.ledger.booking(bid)["slot"]
+        if not self.unbook(e, f, bid, slot):
+            return None
+        return self.close(e, "held", "hold:thread_held", why_mod.why("policy.held_cancel"), booking_id=bid,
+                          slot=_span(slot), quote=quote)
 
     def move(self, e, f, plan):
         """Ruling 7. A move to one clear time (the plan names it) books that time first, then removes
@@ -2136,8 +2182,10 @@ class _Run:
             self.summary.hold_notices += 1
 
     def draft_times(self, e, code):
-        """The S1 draft's times, worked out by code like T2's; none when he is already booked."""
-        if code in NOTICE_WITHOUT_TIMES:
+        """The times in the S1 starter reply, worked out by code like T2's: only for a hold about a
+        meeting (templates.STARTER_TIMES; an invoice or a docs request gets none, and the calendar
+        is not read for it), and none when he is already booked."""
+        if code not in templates.STARTER_TIMES:
             return []
         live = self.ledger.live_booking_for_thread(e.thread)
         if live is not None and live.get("sender") == e.msg.from_addr:
@@ -2377,7 +2425,7 @@ class _Run:
         """The S1 for a booking found gone: to the owner only, through the gate, sent once (Sent is
         looked in first after a restart). It names the prospect, when they wrote and what, from what
         her ledger kept when she confirmed the booking (the same safe words any S1 carries), and its
-        draft carries fresh times worked out by code. True when her copy is found in Sent."""
+        starter reply carries fresh times worked out by code. True when her copy is found in Sent."""
         thread, code = b["thread_key"], ledger_mod.GONE_HOLD
         own = self.ledger.message(b["message_key"])
         wrote_at = _instant(kept.get("wrote_at")) or (own["received_utc"] if own is not None else None) or b["created"]
@@ -2401,7 +2449,7 @@ class _Run:
         return False
 
     def gone_draft_times(self, subject, removed):
-        """The draft's times for that notice, worked out by code like any S1's; none when the calendar
+        """The starter reply's times for that notice, worked out by code like any S1's; none when the calendar
         does not answer. Never the time of the booking the owner just removed: it reads as available
         again, and it is the one time he has said no to (Fable review of PR #42, finding 9)."""
         now = self.now()

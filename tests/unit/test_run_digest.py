@@ -10,6 +10,7 @@ the passes a test asks for (so every run here ends on its halted line and its su
 import email
 import email.policy
 import os
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -141,10 +142,18 @@ class DueAtFive(LongRun):
         self.clock(TUE_440PM)
         s = self.run_until_stopped(passes=4)              # 4:40, 4:50, 5:00, 5:10 PM
         self.assertEqual(s.halted, "cli")
-        self.assertEqual(self.digests(), [(AT_TUE_5PM, [
-            "Handled 0, held 0, human approvals 0. Tue Dec 1", "Receipts verify: yes.", "",
+        ((at, body),) = self.digests()
+        # the chain's head (decision 114, call 2): the line and hash of her last receipt as the digest
+        # was counted, which is that very line of this run's file
+        lines = receipts.read_lines(s.receipts_path)
+        head = re.match(r"^Receipts verify: yes\. Chain head when this was counted: line (\d+), ([0-9a-f]{64})\.$", body[1])
+        self.assertIsNotNone(head, body[1])
+        self.assertEqual(lines[int(head.group(1)) - 1]["hash"], head.group(2))
+        self.assertEqual(lines[int(head.group(1))]["payload"].get("action"), "send_digest")   # its gate line is next
+        self.assertEqual((at, body[:1] + body[2:]), (AT_TUE_5PM, [
+            "Handled 0, held 0, human approvals 0. Tue Dec 1", "",
             "Doris, AI assistant to Shane Bornstein, Hire the Machines.",
-            "I'm an AI, not a person. Reply \"stop\" to opt out."])])
+            "I'm an AI, not a person. Reply \"stop\" to opt out."]))
         self.assertEqual(len(self.digest_checks(s)), 1)
         self.assertEqual(self.send_state("2026-12-01"), "confirmed")
         self.assertIn("Tue Dec 1, 5:00 PM Pacific  Digest sent to the owner: "
@@ -290,8 +299,10 @@ class Window(LongRun):
         self.elena_writes()
         self.run_until_stopped(passes=3)                  # 4:50, 5:00 (Elena held, then the digest), 5:10 PM
         (sent,) = self.digests()
-        self.assertEqual(sent[1][:4], ["Handled 1, held 1, human approvals 0. Tue Dec 1", "Held for you:",
-                                       ELENA_HELD % "5:00", "Model calls 1, cost $0.0000. Receipts verify: yes."])
+        self.assertEqual(sent[1][:3], ["Handled 1, held 1, human approvals 0. Tue Dec 1", "Held for you:",
+                                       ELENA_HELD % "5:00"])
+        self.assertRegex(sent[1][3], r"^Model calls 1, cost \$0\.0000\. Receipts verify: yes\. "
+                                     r"Chain head when this was counted: line \d+, [0-9a-f]{64}\.$")
 
     def test_receipts_verify_no_when_an_earlier_run_file_was_changed(self):
         first = self.run_once()
@@ -349,7 +360,14 @@ class FiniteRunWholeDay(LongRun):
         self.assertEqual((first.handled + second.handled, first.held + second.held), (3, 1))
         self.assertLess(second.handled, 3)                # the run after the stop did only the rest of the day
         ((_, resumed),) = self.digests()
-        self.assertEqual(resumed, in_one_go)
+        # the same digest, but for the chain's head: each names the last line of its own run's file
+
+        def without_head(body):
+            return [re.sub(r" Chain head when this was counted: line \d+, [0-9a-f]{64}\.$", "", line) for line in body]
+
+        self.assertNotEqual(resumed, in_one_go)
+        self.assertEqual(without_head(resumed), without_head(in_one_go))
+        self.assertIn("Model calls 3, cost $0.0000. Receipts verify: yes.", without_head(resumed))
         self.assertIn("Digest sent to the owner: Handled 3, held 1, human approvals 0.", self.said[-1])
 
     def test_it_lists_what_the_stopped_run_did_and_verifies_both_runs(self):
@@ -359,7 +377,8 @@ class FiniteRunWholeDay(LongRun):
         self.assertIn("Offered times to: Marcus Lee", body)                  # offered before the stop
         self.assertIn("Follow-ups filed: 1 nudge, 1 booking check.", body)  # filed before the stop
         self.assertIn(ELENA_HELD % "1:10", body)                             # held after the resume
-        self.assertTrue([l for l in body if l.endswith("Receipts verify: yes.")], body)
+        self.assertTrue([l for l in body if "Receipts verify: yes. Chain head when this was counted: line " in l], body)
+        self.assertIn("Booked: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 30 min", body)   # booked before the stop
 
     def test_a_message_read_again_after_the_stop_counts_once(self):
         real = loop._Run.reply

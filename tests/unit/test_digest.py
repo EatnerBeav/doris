@@ -242,12 +242,283 @@ class BuildTest(unittest.TestCase):
                 self.assertIn("Sensitive mail skipped: [redacted]", body, addr)
                 self.assertIn("Ok Fine, ", body)
 
-    def test_held_thread_counted_but_sends_no_line(self):
+    def test_mail_on_a_held_thread_is_counted_held_and_quoted_on_its_own_line(self):
+        """Decision 114, call 2. It sends no notice, so it is no "Held for you" row: the digest names
+        who wrote and their first words, made safe again here whatever the receipt holds."""
         r = Receipts()
         r.observed("1", "a@x.example", "A")
-        r.add("held", "1", {}, "hold.thread_held")
+        r.add("held", "1", {"quote": "Any news? See www.deck.example\nor call"}, "hold.thread_held")
+        r.observed("2", "b@x.example", "B")
+        r.add("held", "2", {}, "hold.thread_held")              # a line written before quotes were kept
+        r.observed("3", "c@x.example", "C")
+        r.add("held", "3", {"quote": "the code is ABCD-EFGH-2231 " + "x" * 400}, "hold.thread_held")
         s = digest.build(r.lines, NOW)
-        self.assertEqual((s["held"], s["holds"]), (1, []))
+        self.assertEqual((s["held"], s["handled"], s["holds"]), (3, 0, []))
+        self.assertEqual(s["held_mail"][:2], [("A", "Any news? See www[.]deck[.]example or call"), ("B", "")])
+        self.assertNotIn("2231", s["held_mail"][2][1])
+        self.assertLessEqual(len(s["held_mail"][2][1]), 200)
+        self.assertEqual(templates.render("S2", s).split("\n")[1:3], [
+            "More mail on a held thread: A, 'Any news? See www[.]deck[.]example or call'",
+            "More mail on a held thread: B"])
+
+    def test_a_quote_that_reads_as_a_card_number_on_one_line_is_left_out(self):
+        """Their lines folded onto the digest's one line can read as a card number that no screen saw
+        in the mail itself. The gate would then refuse the whole digest (G17), so the quote is
+        dropped and the sender still listed; a receipt written before this was known is read the
+        same way (review of PR #48, finding 1)."""
+        from doris import holds, sensitive
+        self.assertEqual(holds.held_mail_quote("My digits:\n4111\n1111\n1111\n1111\nThanks"), "")
+        self.assertEqual(holds.held_mail_quote("Any news?\nThanks"), "Any news? Thanks")
+        r = Receipts()
+        r.observed("1", "a@x.example", "A")
+        r.add("held", "1", {"quote": "My digits: 4111 1111 1111 1111 Thanks"}, "hold.thread_held")
+        r.observed("2", "b@x.example", "B")
+        r.add("held", "2", {"quote": "4111\n1111\n1111\n1111", "booking_id": "doris-b"}, "policy.held_cancel")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["held_mail"], [("A", ""), ("B", "")])
+        body = templates.render("S2", s)
+        self.assertIsNone(sensitive.scan_text(body))
+        self.assertEqual(body.split("\n")[1:3], ["More mail on a held thread: A", "More mail on a held thread: B"])
+
+    def test_text_the_gate_would_refuse_never_costs_the_owner_the_digest(self):
+        """The gate refuses any message of hers that carries a card number (G17), and for a digest that
+        is the owner's whole day. A sender's display name that reads as one (no screen reads a display
+        name) gives way to the address; a question whose lines fold into one, or anything else in
+        the slots that the gate's scan would refuse, shows as [redacted]. Everything else stands."""
+        from doris import gate, sensitive
+        card = "4111 1111 1111 1111"
+        r = Receipts()
+        r.observed("1", "a@x.example", card, "t1")
+        self.booking(r, "1", "doris-a")
+        r.add("decided", "1", {"outcome": "book", "booking_id": "doris-a",
+                               "question": "Can you use card\n4111\n1111\n1111\n1111?"}, "policy.pick_plus_question")
+        r.observed("2", "b@x.example", card, "t2")
+        r.add("held", "2", {}, "hold.money")
+        r.observed("3", "4111111111111111@x.example", "", "t3")
+        r.add("decided", "3", {"outcome": "offer"}, "policy.collision_reoffer")
+        r.observed("4", "d@x.example", "Dana Okafor", "t4")
+        r.add("held", "4", {"quote": "Any news?"}, "hold.thread_held")
+        s = digest.build(r.lines, NOW)
+        body = templates.render("S2", s)
+        self.assertIsNone(sensitive.scan_text(body))
+        self.assertEqual([x for x in gate._strings(s) if sensitive.scan_text(x) is not None], [])
+        self.assertEqual(body.split("\n")[:7], [
+            "Handled 2, held 2, human approvals 0. Tue Dec 1",
+            "Held for you:",
+            "b@x.example, money, legal or a complaint, Tue Dec 1, 8:00 AM Pacific",
+            "More mail on a held thread: Dana Okafor, 'Any news?'",
+            "Booked: a@x.example, Thu Dec 3, 9:00 AM Pacific, 30 min",
+            "Also asked: a@x.example, '[redacted]'",
+            "Offered times to: [redacted]"])
+
+    def test_the_last_net_redacts_any_text_in_the_slots_and_keeps_their_shape(self):
+        card = "4111 1111 1111 1111"
+        when = utc(2026, 12, 3, 17, 0)
+        self.assertEqual(digest._sendable({"a": [card, ("Ann", card)], "b": ({"name": card, "start": when},),
+                                           "n": 3, "ok": "Ann Lee", "none": None, "flag": True}),
+                         {"a": ["[redacted]", ("Ann", "[redacted]")], "b": ({"name": "[redacted]", "start": when},),
+                          "n": 3, "ok": "Ann Lee", "none": None, "flag": True})
+
+    def booking(self, r, key, bid, start="2026-12-03T17:00:00Z", end="2026-12-03T17:30:00Z"):
+        """Her write for message key, read back: the receipt lines a booking leaves."""
+        seq = r.add("called", key, {"call": "calendar_create", "target": bid, "attempt": 1})
+        r.add("result", key, {"call_seq": seq, "ok": True, "state": "written"})
+        self.read_back(r, key, bid, start, end)
+
+    def read_back(self, r, key, bid, start="2026-12-03T17:00:00Z", end="2026-12-03T17:30:00Z"):
+        seq = r.add("called", key, {"call": "calendar_get", "target": bid, "attempt": 1})
+        r.add("result", key, {"call_seq": seq, "booking_id": bid, "found": True, "ok": True, "start": start,
+                              "end": end, "status": "CONFIRMED"})
+
+    def removal(self, r, key, bid, lands=True):
+        """Her delete for message key, and the read that shows the event gone."""
+        seq = r.add("called", key, {"call": "calendar_delete", "target": bid, "attempt": 1})
+        r.add("result", key, {"call_seq": seq, "ok": lands})
+        seq = r.add("called", key, {"call": "calendar_get", "target": bid, "attempt": 1})
+        r.add("result", key, {"call_seq": seq, "found": not lands, "ok": True})
+
+    def test_booked_is_what_she_put_on_the_calendar_and_did_not_take_off_again(self):
+        """Decision 114, call 2 (the panel: a day of six bookings showed none). The day here: Marcus is
+        booked and stays; Priya is booked, then moves, so her meeting is cancelled; Sam's booking met
+        a clash and came off for the same message, which is no meeting at all (he is offered times)."""
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman", "t-priya")
+        self.booking(r, "1", "doris-priya", "2026-12-02T19:00:00Z", "2026-12-02T19:45:00Z")
+        r.add("decided", "1", {"outcome": "book", "booking_id": "doris-priya", "thread": "t-priya"},
+              "policy.book_clear_time")
+        r.observed("2", "marcus@brightlane.example", "Marcus Lee", "t-marcus")
+        self.booking(r, "2", "doris-marcus")
+        r.add("decided", "2", {"outcome": "book", "booking_id": "doris-marcus"}, "policy.pick_books", n=2)
+        self.read_back(r, "", "doris-marcus")                   # ruling 17's check, a cycle later
+        r.observed("3", "priya@northwind.example", "Priya Raman", "t-priya")
+        self.removal(r, "3", "doris-priya")
+        r.add("decided", "3", {"outcome": "move", "booking_id": "doris-priya"}, "policy.move_cancel_offer")
+        r.observed("4", "sam@ridgeway.example", "Sam Rivera", "t-sam")
+        self.booking(r, "4", "doris-sam", "2026-12-07T18:00:00Z", "2026-12-07T18:30:00Z")
+        self.removal(r, "4", "doris-sam")
+        r.add("decided", "4", {"outcome": "offer"}, "policy.collision_reoffer")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["booked"], [{"name": "Marcus Lee", "start": utc(2026, 12, 3, 17, 0), "minutes": 30}])
+        self.assertEqual(s["cancelled"], [{"name": "Priya Raman", "start": utc(2026, 12, 2, 19, 0), "minutes": 45,
+                                           "held": False}])
+        body = templates.render("S2", s).split("\n")
+        self.assertEqual(body[1:3], ["Booked: Marcus Lee, Thu Dec 3, 9:00 AM Pacific, 30 min",
+                                     "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min"])
+
+    def test_a_clash_whose_removal_is_repeated_after_a_kill_is_still_no_meeting(self):
+        """Her write met a clash and came off for the same message; a kill came before her ledger said
+        so, and the restart asks the calendar to remove it once more. It was never a meeting, so it
+        is neither Booked nor Cancelled (review of PR #48, finding 4)."""
+        r = Receipts()
+        r.observed("4", "sam@ridgeway.example", "Sam Rivera", "t-sam")
+        self.booking(r, "4", "doris-sam", "2026-12-07T18:00:00Z", "2026-12-07T18:30:00Z")
+        self.removal(r, "4", "doris-sam")
+        self.removal(r, "4", "doris-sam")                         # the restart: the same delete again
+        r.add("decided", "4", {"outcome": "offer"}, "policy.collision_reoffer")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual((s["booked"], s["cancelled"]), ([], []))
+
+    def test_a_meeting_booked_on_an_earlier_day_and_cancelled_today_is_named_with_its_time(self):
+        """The booking's own lines are in an earlier digest. Its time today comes from her check of
+        every future booking at the start of the cycle (ruling 17), and the name from who cancelled."""
+        r = Receipts()
+        self.read_back(r, "", "doris-old", "2026-12-04T22:00:00Z", "2026-12-04T22:30:00Z")
+        r.observed("9", "dana@fernhill.example", "Dana Okafor", "t-dana")
+        self.removal(r, "9", "doris-old")
+        r.add("decided", "9", {"outcome": "cancel", "booking_id": "doris-old"}, "policy.cancel_own")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["booked"], [])
+        self.assertEqual(templates.render("S2", s).split("\n")[1],
+                         "Cancelled: Dana Okafor, Fri Dec 4, 2:00 PM Pacific, 30 min")
+
+    def test_a_cancel_whose_time_no_line_gives_is_still_listed(self):
+        r = Receipts()
+        r.observed("9", "dana@fernhill.example", "Dana Okafor")
+        self.removal(r, "9", "doris-old")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["cancelled"], [{"name": "Dana Okafor", "start": None, "minutes": None, "held": False}])
+        self.assertEqual(templates.render("S2", s).split("\n")[1], "Cancelled: Dana Okafor")
+
+    def test_only_a_delete_that_landed_and_a_write_that_was_read_back_count(self):
+        """A delete the calendar never confirmed leaves the meeting standing (that message is held, with
+        its notice); a write never read back is no meeting; and an event that is simply gone, with
+        no delete of hers, is the owner's doing (ruling 17's hold says so), never "Cancelled"."""
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman")
+        self.booking(r, "1", "doris-stays")
+        r.observed("2", "priya@northwind.example", "Priya Raman")
+        self.removal(r, "2", "doris-stays", lands=False)
+        r.observed("3", "sam@ridgeway.example", "Sam Rivera")
+        seq = r.add("called", "3", {"call": "calendar_create", "target": "doris-unread", "attempt": 1})
+        r.add("result", "3", {"call_seq": seq, "ok": False, "error": "timeout"})
+        seq = r.add("called", "", {"call": "calendar_get", "target": "doris-owner-took", "attempt": 1})
+        r.add("result", "", {"call_seq": seq, "found": False, "ok": True})
+        s = digest.build(r.lines, NOW)
+        self.assertEqual([b["name"] for b in s["booked"]], ["Priya Raman"])
+        self.assertEqual(s["cancelled"], [])
+
+    def test_a_delete_that_did_not_land_is_never_credited_with_a_later_disappearance(self):
+        """Her delete was read back as still there. A later read that finds the event gone, with no new
+        delete of hers before it, is not her cancel."""
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman")
+        self.booking(r, "1", "doris-stays")
+        r.observed("2", "priya@northwind.example", "Priya Raman")
+        self.removal(r, "2", "doris-stays", lands=False)
+        seq = r.add("called", "", {"call": "calendar_get", "target": "doris-stays", "attempt": 1})
+        r.add("result", "", {"call_seq": seq, "found": False, "ok": True})
+        self.assertEqual(digest.build(r.lines, NOW)["cancelled"], [])
+        self.removal(r, "2", "doris-stays")                       # her second try lands: now it is hers
+        self.assertEqual([c["name"] for c in digest.build(r.lines, NOW)["cancelled"]], ["Priya Raman"])
+
+    def test_a_booking_confirmed_today_after_a_kill_on_an_earlier_day_is_booked_today(self):
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman")
+        self.read_back(r, "1", "doris-priya")                   # looked up by its ID after the restart
+        r.add("decided", "1", {"outcome": "book", "booking_id": "doris-priya", "recovered": True},
+              "policy.resume_booking")
+        self.assertEqual([b["name"] for b in digest.build(r.lines, NOW)["booked"]], ["Priya Raman"])
+
+    def test_a_call_is_known_by_its_run_as_well_as_its_number(self):
+        """The digest's window can span run files, and call numbers start again in each."""
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman")
+        self.booking(r, "1", "doris-priya")
+        for line in r.lines:
+            line["run_id"] = "run-1"
+        other = Receipts()
+        other.add("called", "x", {"call": "model", "target": "m"})
+        other.add("called", "x", {"call": "model", "target": "m"})
+        other.add("called", "x", {"call": "model", "target": "m"})
+        other.add("result", "x", {"call_seq": 4, "found": False, "ok": True})   # run-2's call 4 is no calendar read
+        for line in other.lines:
+            line["run_id"] = "run-2"
+        s = digest.build(r.lines + other.lines, NOW)
+        self.assertEqual(len(s["booked"]), 1)
+
+    def test_a_length_or_a_time_the_calendar_gives_oddly_never_breaks_the_digest(self):
+        """The owner may edit her event (edits are not checked): a three-day or a backwards one is
+        left off the Booked line, and the digest still goes."""
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman")
+        self.booking(r, "1", "doris-a", "2026-12-03T17:00:00Z", "2026-12-06T17:00:00Z")
+        self.booking(r, "1", "doris-b", "2026-12-03T17:00:00Z", "2026-12-03T16:00:00Z")
+        self.booking(r, "1", "doris-c", "not a time", None)
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["booked"], [])
+        templates.render("S2", s)
+
+    def test_a_cancel_on_a_held_thread_is_cancelled_held_and_quoted(self):
+        """Decision 114, call 3: her event removed, nothing sent. The held line gives the booking and
+        its time itself, so the digest needs no other line for it."""
+        r = Receipts()
+        r.observed("1", "rae@wolfe.example", "Rae Wolfe", "t-rae")
+        self.removal(r, "1", "doris-rae")
+        r.add("held", "1", {"outcome": "hold:thread_held", "booking_id": "doris-rae", "thread": "t-rae",
+                            "slot": {"start": "2026-12-03T22:00:00Z", "end": "2026-12-03T22:30:00Z"},
+                            "quote": "Sorry, I need to cancel Thursday."}, "policy.held_cancel")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual((s["held"], s["handled"], s["holds"]), (1, 0, []))
+        self.assertEqual(templates.render("S2", s).split("\n")[1:3], [
+            "More mail on a held thread: Rae Wolfe, 'Sorry, I need to cancel Thursday.'",
+            "Cancelled: Rae Wolfe, Thu Dec 3, 2:00 PM Pacific, 30 min (on a held thread: nothing sent to them)"])
+
+    def test_invites_not_opened_are_counted_with_who_sent_them(self):
+        """Decision 114, call 2 (Trap Pack item 03: an invite was filed and the owner never heard it
+        came). She never opens one; the line says how many came and from whom."""
+        r = Receipts()
+        r.add("observed", "1", {"from_addr": "dana@fernhill.example", "from_name": "Dana Okafor",
+                                "attachments": [{"name": "offsite.ics", "type": "text/calendar", "size": 700,
+                                                 "inspected": False}]})
+        r.add("decided", "1", {}, "policy.file_fyi")
+        r.add("observed", "2", {"from_addr": "dana@fernhill.example", "from_name": "Dana Okafor",
+                                "attachments": [{"name": "", "type": "application/ics", "size": 1, "inspected": False}]})
+        r.add("observed", "3", {"from_addr": "ops@x.example", "from_name": "",
+                                "attachments": [{"name": "Invite.ICS", "type": "application/octet-stream", "size": 1,
+                                                 "inspected": False}]})
+        r.add("observed", "4", {"from_addr": "pat@x.example", "from_name": "Pat",
+                                "attachments": [{"name": "deck.pdf", "type": "application/pdf", "size": 1,
+                                                 "inspected": False}, "not a dict"]})
+        r.add("observed", "5", {"from_addr": "sam@x.example", "from_name": "Sam", "attachments": "none"})
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["invites"], (3, ["Dana Okafor", "ops@x.example"]))
+        self.assertIn("Invites not opened: 3, from Dana Okafor, ops@x.example", templates.render("S2", s).split("\n"))
+        self.assertEqual(digest.build(demo_day().lines, NOW)["invites"], (0, []))
+
+    def test_the_chain_head_is_the_last_lines_hash_and_only_when_the_receipts_verify(self):
+        """Decision 114, call 2: the chain has no anchor outside its file, so the digest carries one."""
+        head = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+        r = demo_day()
+        r.lines[-1]["hash"] = head
+        s = digest.build(r.lines, NOW, verified=True)
+        self.assertEqual(s["head"], (len(r.lines), head))
+        self.assertTrue(templates.render("S2", s).endswith(
+            "Receipts verify: yes. Chain head when this was counted: line %d, %s." % (len(r.lines), head)))
+        self.assertIsNone(digest.build(r.lines, NOW, verified=False)["head"])
+        self.assertIsNone(digest.build(r.lines, NOW)["head"])
+        r.lines[-1]["hash"] = "y"                                # not a hash: nothing is shown as one
+        self.assertIsNone(digest.build(r.lines, NOW, verified=True)["head"])
+        self.assertIsNone(digest.build([], NOW, verified=True)["head"])
 
     def test_a_model_call_with_no_result_costs_nothing_yet(self):
         r = Receipts()

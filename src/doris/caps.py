@@ -85,6 +85,7 @@ SMOKE_RECORD_MAX_AGE = _dt.timedelta(hours=24)   # how long after a smoke wrote 
 
 # --- Hold notices (S1) ---------------------------------------------------------------------
 HOLD_QUOTE_CHARS = 400
+HELD_MAIL_QUOTE_CHARS = 200      # the digest's "More mail on a held thread" line: their first words, on one line
 
 # --- Model prices (USD per million tokens) -------------------------------------------------
 # Read from Anthropic's pricing page at kickoff, never from memory. Each model call's receipt

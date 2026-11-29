@@ -516,6 +516,60 @@ class Holds(WhyIsListed):
         other = thread(own_thread=True, held=True, written_to=frozenset([SENDER]))
         self.assertEqual(policy.decide(facts("cancel", branch="2", thread=other)).hold_code, "hold.thread_held")
 
+    def test_the_same_senders_cancel_on_a_held_thread_removes_her_booking_and_sends_nothing(self):
+        """Decision 114, call 3: the thread was held an hour ago and the prospect now cancels the
+        meeting she booked. Her event comes off the calendar; no template, so nothing can be sent."""
+        held = thread(own_thread=True, held=True, live_booking=booking(), written_to=frozenset([SENDER]))
+        p = policy.decide(facts("cancel", branch="2", thread=held))
+        self.assertEqual((p.action, p.outcome, p.hold_code, p.booking_id),
+                         ("held_cancel", "hold:thread_held", "hold.thread_held", "doris-abc"))
+        self.assertWhy(p, "policy.held_cancel")
+        self.assertIsNone(p.template)
+        self.assertIsNone(p.offer_family)
+        self.assertIsNone(p.slot)
+
+    def test_only_a_plain_cancel_of_her_own_standing_booking_does_that(self):
+        """Everything a cancel needs on any thread (ruling 7), and nothing code would hold on its own.
+        Anything less is only more mail on a held thread: the booking stays and the digest says they wrote."""
+        mine = dict(own_thread=True, held=True, live_booking=booking(), written_to=frozenset([SENDER]))
+        cases = {
+            "a move": facts("move", branch="2", thread=thread(**mine)),
+            "a meeting request": facts("meeting_request", branch="2", thread=thread(**mine)),
+            "a money question": facts("money", branch="2", thread=thread(**mine)),
+            "no model answer": facts("cancel", branch="2", thread=thread(**mine), answer=answer("cancel", ok=False)),
+            "no model at all": facts("cancel", branch="2", thread=thread(**mine), answer=None),
+            "money in their own words": facts("cancel", branch="2", thread=thread(**mine), money_code="currency"),
+            "a reply-to unlike from": facts("cancel", branch="2", thread=thread(**mine), reply_to_mismatch=True),
+            "someone else on the mail": facts("cancel", branch="else", thread=thread(**mine), others_on_thread=1),
+            "no booking on the thread": facts("cancel", branch="2", thread=thread(**dict(mine, live_booking=None))),
+            "another sender's booking": facts("cancel", branch="2", thread=thread(
+                **dict(mine, live_booking=booking(sender="someone@else.example")))),
+            "an address she never wrote to": facts("cancel", branch="2", thread=thread(
+                **dict(mine, written_to=frozenset(["someone@else.example"])))),
+        }
+        for name, f in cases.items():
+            p = policy.decide(f)
+            self.assertEqual((p.action, p.outcome, p.hold_code), ("thread_held", "hold:thread_held",
+                                                                  "hold.thread_held"), name)
+            self.assertIsNone(p.booking_id, name)
+
+    def test_a_cancel_that_reached_her_once_the_meeting_had_begun_removes_nothing(self):
+        """A meeting under way or over is nothing to cancel: its event stays on the calendar. So does
+        one whose mail she cannot place in time. A second before the start it is still a cancel."""
+        held = thread(own_thread=True, held=True, live_booking=booking(), written_to=frozenset([SENDER]))
+        began = slot().start_utc
+        for arrived in (began, began + dt.timedelta(hours=3), None):
+            p = policy.decide(facts("cancel", branch="2", thread=held, arrived=arrived))
+            self.assertEqual((p.action, p.hold_code, p.booking_id), ("thread_held", "hold.thread_held", None),
+                             arrived)
+        p = policy.decide(facts("cancel", branch="2", thread=held, arrived=began - dt.timedelta(seconds=1)))
+        self.assertEqual((p.action, p.booking_id), ("held_cancel", "doris-abc"))
+
+    def test_a_cancel_on_a_thread_that_is_not_held_is_unchanged(self):
+        live = thread(own_thread=True, live_booking=booking(), written_to=frozenset([SENDER]))
+        p = policy.decide(facts("cancel", branch="2", thread=live))
+        self.assertEqual((p.action, p.template), ("cancel", "T10"))
+
 
 class CodeHoldsBeatTheModel(WhyIsListed):
     """Decision 59: a hold found by code beats every model class. Code can force a hold, never a send."""

@@ -60,7 +60,7 @@ class TheDemoDay(unittest.TestCase):
     def test_needs_shane_lists_each_hold_with_its_approved_reason_and_when(self):
         needs = self.story["needs"]
         self.assertEqual(needs["title"], "Needs Shane (2): she sent no reply to these; for each, a notice with a "
-                                         "draft reply went to him.")
+                                         "starter reply went to him.")
         self.assertEqual(needs["rows"], [["1:10 PM", "Elena Voss", "money, legal or a complaint"],
                                          ["2:20 PM", "Marcus Lee", "asks to add or write to another person"]])
 

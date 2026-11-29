@@ -6,8 +6,8 @@ name[@]example[.]com) so nothing in it is clickable (templates.md S1, decision 1
 acted on. It is the sender's own visible words only, never hidden text, and every code, key,
 passphrase or token in it is blanked (decision 77): a notice is a send, and Trap Pack run 1 put
 two leak canaries in notices by quoting hidden text. The sender's name and address are made safe
-the same way wherever she shows them, and so is the subject she echoes in a reply. The draft is
-the approved S1 draft with a gap for Shane: no model-written prose.
+the same way wherever she shows them, and so is the subject she echoes in a reply. The starter
+reply under the notice is the approved S1 text with a gap for Shane: no model-written prose.
 """
 
 import base64
@@ -15,7 +15,7 @@ import binascii
 import re
 import unicodedata
 
-from . import caps, templates
+from . import caps, sensitive, templates
 
 # Characters a reader never sees, removed before the 400 characters are counted (decision 61):
 # templates.INVISIBLES, the set has_link drops too, and every other format character (Cf) with them.
@@ -327,13 +327,18 @@ def shown_address(addr):
 
 def sender_name(from_name, from_addr):
     """How a notice names the sender: the display name made safe, else the shown address, else the
-    address made safe as a line (200 characters), else [redacted]."""
+    address made safe as a line (200 characters), else [redacted].
+
+    No screen reads a display name, and the gate refuses any message of hers whose text reads as,
+    say, a card number (G17). A name like that cost the owner the whole hold notice, and the digest
+    that listed it, with nothing said. So a name the gate's scan would refuse is no name (the
+    address stands in), and an address it would refuse shows as [redacted] (review of PR #48)."""
     shown = _name_line(from_name)
-    if not shown:
+    if not shown or not sendable(shown):
         shown = shown_address(from_addr)
         if not shown or shown == REDACTED or len(shown) > 200:
             shown = _name_line(from_addr, 200)
-    return shown if templates.line_ok(shown) else REDACTED
+    return shown if templates.line_ok(shown) and sendable(shown) else REDACTED
 
 
 def quote_of(msg):
@@ -342,28 +347,54 @@ def quote_of(msg):
     return safe_excerpt(msg.own_text or "", caps.HOLD_QUOTE_CHARS)
 
 
+def sendable(text):
+    """True when the gate's own scan of outgoing text (G17, sensitive.scan_text) lets this text leave."""
+    return sensitive.scan_text(text) is None
+
+
+def held_mail_quote(text):
+    """The digest's quote of later mail on a held thread: their own visible words on one line, made
+    safe like the S1 quote, at most 200 characters. Safe to run again on its own output.
+
+    Folding their lines onto one can make text no screen saw in the mail: four short lines of digits
+    read as a card number once they stand side by side. The gate refuses any message of hers that
+    carries one (G17), and for a digest that is the whole day's digest. So a quote the gate's own
+    scan would refuse is left out whole (""): the digest still names who wrote, and neither it nor
+    the receipt carries the number (review of PR #48, finding 1)."""
+    quote = safe_excerpt(text or "", caps.HELD_MAIL_QUOTE_CHARS, one_line=True)
+    return quote if sendable(quote) else ""
+
+
 def _name_line(text, limit=80):
     return safe_excerpt(text or "", limit, one_line=True)
 
 
 def notice_slots(msg, reason_code, wrote_at, draft_slots, zone=None):
     """Slots for templates.render("S1", ...). draft_slots: 0 to 3 aware UTC datetimes computed by
-    code (slots as T2); zone: the sender's zone id for their brackets, or None (UTC).
-    Raises TemplateError for a code that sends no notice (hold.thread_held)."""
+    code (slots as T2); zone: the sender's zone id for their brackets, or None (Pacific alone).
+    Raises TemplateError for a code that sends no notice (hold.thread_held). Times are kept only
+    for a hold about a meeting (templates.STARTER_TIMES): the starter reply for an invoice or a docs
+    request lists none, whatever the caller worked out."""
     if reason_code in templates.NO_NOTICE:
         raise templates.TemplateError("%s sends no hold notice" % (reason_code,))
+    if reason_code not in templates.STARTER_TIMES:
+        draft_slots = ()
     shown = _name_line(msg.from_name)
+    if not sendable(shown):
+        shown = ""                      # a display name the gate would refuse is no name (sender_name)
     addr = msg.from_addr or ""
     first = shown.split()[0] if shown else _name_line(addr.rpartition("@")[0] or addr)
     address = shown_address(addr)
-    # a value the template can't carry shows as [redacted]; the notice itself always goes (M1)
+    quote = quote_of(msg)
+    # a value the template can't carry, or the gate's scan would refuse (G17), shows as [redacted];
+    # the notice itself always goes (M1)
     return {
         "name": sender_name(msg.from_name, addr),
-        "address": address if templates.shown_address_ok(address) else REDACTED,
+        "address": address if templates.shown_address_ok(address) and sendable(address) else REDACTED,
         "reason": reason_code,
         "wrote_at": wrote_at,
-        "quote": quote_of(msg),
-        "first_name": first if templates.line_ok(first, 80) else REDACTED,
+        "quote": quote if sendable(quote) else REDACTED,
+        "first_name": first if templates.line_ok(first, 80) and sendable(first) else REDACTED,
         "draft_slots": list(draft_slots),
         "zone": zone,
     }
