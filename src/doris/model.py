@@ -270,11 +270,20 @@ _PICK_NUMBER = _rx(r"^\s*(?:option|slot|number|#|no\.?)?\s*([123])\s*[.!)]?\s*(?
                    r"\b(?:option|slot|number|#)\s*([123])\b")
 _PICK_ORDINAL = _rx(r"\bthe (first|second|third)\b")
 _WORKS = _rx(r"\bworks?\b|\bgood for me\b|\bi'?ll take\b")
-_YES = _rx(r"^\s*(?:yes|yes please|yep|sure|ok|okay|perfect|great|sounds good|that works|works for me)"
-           r"\s*[.!]*\s*$")
+_YES_WORDS = r"yes|yes please|yep|sure|ok|okay|perfect|great|sounds good|that works|works for me"
+_YES = _rx(r"^\s*(?:" + _YES_WORDS + r")\s*[.!]*\s*$")
 _FYI = _rx(r"\bfyi\b|newsletter|receipt|your order|notification|no action (?:is )?needed")
 _MEETING = _rx(r"\b(?:call|meet|meeting|chat|talk|time|available|availability|schedule|book|catch up|demo|intro)"
                r"\b|could shane|can shane")
+# A meeting word alone is not a request ("Talk soon!", "thanks for your time"). A request also asks,
+# with a question mark or one of these words, or it writes a date or a time.
+_ASK = _rx(r"\?|\b(?:can|could|would|will|shall|should|may|might|please|let'?s|let us|want|wants|wanted|like|"
+           r"love|hope|hoping|need|needs|looking|wondering|interested|free|available|availability|open|when|"
+           r"if|schedule|book|arrange|set up|find|call me|give me a call)\b")
+# Thanks or a sign-off. Mail with one that asks nothing is filed, unless a weekday or a word of
+# acceptance says it may answer an offer: that mail is left unsure, which holds it.
+_COURTESY = _rx(r"\b(?:thanks|thank you|appreciated?|(?:talk|speak|chat) soon)\b")
+_ACCEPTS = _rx(r"\b(?:" + _YES_WORDS + r"|works?|good for me|i'?ll take)\b")
 _QUESTION = re.compile(r"[^.!?\n]*\?")
 
 
@@ -365,8 +374,10 @@ def _stub_answer(msg):
             return "yes"
         if _FYI.search(text):
             return "fyi"
-        if _MEETING.search(text) or date or time24:
+        if date or time24 or (_MEETING.search(text) and _ASK.search(text)):
             return "meeting_request"
+        if _COURTESY.search(text) and not (_ASK.search(text) or _WEEKDAY.search(text) or _ACCEPTS.search(text)):
+            return "fyi"
         return "unsure"
 
     c = cls()
