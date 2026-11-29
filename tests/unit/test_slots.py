@@ -320,6 +320,29 @@ class FindSlotsDemoDayTest(unittest.TestCase):
         self.assertTrue(all(s.end_utc - s.start_utc == dt.timedelta(minutes=60) for s in found))
 
 
+class FindSlotsForAMoveTest(unittest.TestCase):
+    """Ruling 7, "their time first if free": the meeting being moved is read as already off for the
+    sender's own time, and as still there for her own times."""
+
+    NOW = u(2026, 12, 1, 18, 5)        # Tue 10:05 AM Pacific; Priya's Wed 11:00 AM meeting is on the calendar
+
+    def test_the_senders_time_is_free_when_only_the_meeting_being_moved_is_in_its_way(self):
+        asked = u(2026, 12, 2, 19, 15)                 # Wed 11:15 AM Pacific, inside that meeting
+        found = slots.find_slots(demo_calendar() + [PRIYA], self.NOW, 30, first=[asked], moving="doris-priya")
+        self.assertEqual(starts(found)[0], asked)
+        self.assertNotIn(asked, starts(slots.find_slots(demo_calendar() + [PRIYA], self.NOW, 30, first=[asked])))
+
+    def test_her_own_times_never_include_the_time_being_moved_away_from(self):
+        found = slots.find_slots(demo_calendar() + [PRIYA], self.NOW, 30, moving="doris-priya")
+        # Wed 11:30 AM, Thu 9:00 AM, Fri 10:00 AM Pacific: Wed 11:00 AM is the meeting itself.
+        self.assertEqual(starts(found), [u(2026, 12, 2, 19, 30), u(2026, 12, 3, 17, 0), u(2026, 12, 4, 18, 0)])
+
+    def test_a_time_another_event_also_holds_is_still_taken(self):
+        asked = u(2026, 12, 2, 18, 45)                 # Wed 10:45 AM: the owner's 9-11 AM and that meeting
+        found = slots.find_slots(demo_calendar() + [PRIYA], self.NOW, 30, first=[asked], moving="doris-priya")
+        self.assertNotIn(asked, starts(found))
+
+
 class FindSlotsRulesTest(unittest.TestCase):
 
     def test_empty_calendar_gives_the_earliest_slot_of_each_day(self):

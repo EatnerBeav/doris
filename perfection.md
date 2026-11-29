@@ -39,7 +39,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** `README.md:5` and `AGENT.md:11` claim it. `README.md:151` and `AGENT.md:136` say the nudge is not built. Checked. No receipt line in any committed trace contains "follow" (judges' runs).
 - **Judges:** 1, 2, 3.
 - **Files:** `loop.py`, `ledger.py`, `gate.py`, `policy.py`, `caps.py`, `why.py`, `digest.py`, `templates.py`.
-- **In flight:** yes, the follow-up thread: the dated entry, a receipt line, the one nudge, the gone-booking check. **Done (PR #42, merged):** all four, with AGENT.md's "The follow-up" section; SAFETY.md's nudge and ruling 17 lines in package A's second docs PR; the README lines with package A's README pass. No committed trace shows a T9 sent yet.
+- **In flight:** yes, the follow-up thread: the dated entry, a receipt line, the one nudge, the gone-booking check. **Done (PR #42, merged):** all four, with AGENT.md's "The follow-up" section; SAFETY.md's nudge and ruling 17 lines (PR #44); the README's "Not built yet" line gone and a follow-up line added (PR #50). No committed trace shows a T9 sent yet.
 - **Needs Shane:** no. After it merges: the four doc lines above change (package A), and `caps.NUDGE_AFTER_BUSINESS_DAYS`, `caps.RULING17_REREAD_WAIT_S` and `ledger.future_bookings` are checked for use.
 
 ### 3. A move is never finished (2.3)
@@ -71,7 +71,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** `traces/live-run-20261128T065251Z/`. Checked.
 - **Judges:** 1, 2, 3.
 - **Files:** `traces/`, `traces/README.md`, the README's rubric table.
-- **In flight:** yes. The full live loop today and the overnight run tonight, under 60 emails.
+- **In flight:** yes. The overnight run tonight, under 60 emails. **Done (PR #50):** the README's rubric, cost table and live section cite the second live run (15 emails, 14 handled, 1 held, 0 approvals) and the rehearsal run.
 - **Needs Shane:** no.
 
 ### 7. Two Trap Pack items on our own track are weak (1.2)
@@ -103,7 +103,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** the audit's counts: 114 rulings, 44 decisions, 17 locked calls, 51 review rounds. `gate.py:5`, `screens.py:4`, `loop.py:5`.
 - **Judges:** 1, 2, 3, and the audit (finding 3).
 - **Files:** every file in `src/doris/`, comments only, and one appendix in AGENT.md: the 18 calendar rulings and 12 locked calls in their own words, where the G, B, T, S and screen numbers are defined, and why the numbering has gaps.
-- **In flight:** no. It touches every file, so the comment pass goes last, after every code change has merged. **Appendix done (PR #40):** AGENT.md, "Appendix: the rules the comments cite".
+- **In flight:** no. It touches every file, so the comment pass goes last, after every code change has merged. **Appendix done (PR #40):** AGENT.md, "Appendix: the rules the comments cite". **Comment pass done for the files nobody held on Sat Nov 28:** `ledger.py`, `replay.py`, `watch.py`, `supervisor.py`, `livetrace.py`, `sentrecord.py`, `smoke.py`, the adapters, `__main__.py`. Left: the files PRs #48 and #49 change, and `mail.py`, `screens.py`, `model.py`.
 - **Needs Shane:** no. The appendix is checked against the never-mention list before it is committed.
 
 ### 11. The spine does not read top to bottom (0.9)
@@ -127,7 +127,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** judge 1's emails; judge 3's under-24-hours case; the near-miss log, Sat 8:00 AM.
 - **Judges:** 1, and judge 3 in passing.
 - **Files:** `parser.py` (the day and part-of-day steer, the zone-follow word list), `slots.py`, then `policy.py` and `why.py` for the "that time is not available" reply and a true why. `README.md` for the limit.
-- **In flight:** no. **Doc line done in AGENT.md's limits (PR #40)**; the README line comes with package A's README pass.
+- **In flight:** no. **Doc line done in AGENT.md's limits (PR #40) and the README's Known limits (PR #50).**
 - **Needs Shane:** no. Steering by what the sender wrote is ruling 2 ("the sender's apparent time first"). It changes offers only, never a direct booking. New zones would be a new feature: US zones and UTC go under Known limits instead.
 
 ### 14. Docs that say something untrue (0.45, and the honesty rule)
@@ -143,7 +143,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
   - Not stated anywhere: the hash chain has no anchor outside the file (item 19); the send, notice and calendar caps are per run; "0 human approvals" can only be 0 because no approval path exists, so the hold rate is the number that measures autonomy.
 - **Judges:** 1, 2, 3, and the audit (finding 9).
 - **Files:** `AGENT.md`, `SAFETY.md`, `README.md`, `tests/trap-pack/README.md`. The two source comments go with item 10's pass.
-- **In flight:** no. PR #37 changes one README line. **Done (PR #40)** for AGENT.md, SAFETY.md and the trap-pack README, all the "not stated" lines included. Left: the README lines (package A's README pass), and for package G `caps.py:38` (the holidays are now listed in AGENT.md's appendix, under ruling 3) and `loop.py:1758`.
+- **In flight:** no. PR #37 changes one README line. **Done (PR #40)** for AGENT.md, SAFETY.md and the trap-pack README, all the "not stated" lines included. **README line done (PR #50):** the holidays, under Known limits. Left for package G: `caps.py:38` (the holidays are now listed in AGENT.md's appendix, under ruling 3) and `loop.py:1758`.
 - **Needs Shane:** no.
 
 ### 15. A judge's own email with no key (0.3)
@@ -151,7 +151,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** judges' runs. Decision 34 already asks for one clear line saying which key to add.
 - **Judges:** 1, 2, 3.
 - **Files:** `sandbox/README.md`, `README.md`, a ready-to-edit template email in `sandbox/`, `adapters/sandbox.py` (refuse a Date outside the run's window), `model.py` (the stand-in files anything that asks for nothing), `story.py` or `__main__.py` (the one line on how to have it read).
-- **In flight:** in part. PR #36: a filled `.env` is read, and a refused key is said once. **Done (PR #40):** `sandbox/README.md` says the no-key hold first, `sandbox/your-email.eml` is the ready-to-edit template (no facts.json line needed), with a test that runs it through the stand-in day.
+- **In flight:** in part. PR #36: a filled `.env` is read, and a refused key is said once. **Done (PR #40):** `sandbox/README.md` says the no-key hold first, `sandbox/your-email.eml` is the ready-to-edit template (no facts.json line needed), with a test that runs it through the stand-in day. **README done (PR #50):** points at the template, no facts.json line, and the `.env` step. **The line on how to have it read is done (PR #53):** a no-key demo that held an email for want of a recorded answer says so once after the story. Left: the stand-in (`model.py`, PR #52) and the Date window, which was left unbuilt on purpose.
 - **Needs Shane:** no.
 
 ### 16. Working files sit in the repo root (0.3)
@@ -166,7 +166,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** `redteam.py:258` copies `sandbox/inbox` as it stands. Checked.
 - **Judges:** 1.
 - **Files:** `redteam.py`, `tests/unit/test_redteam.py`.
-- **In flight:** no. **Needs Shane:** no.
+- **In flight:** no. **Needs Shane:** no. **Done (PR #41):** the demo-day cases copy only the 15 shipped emails.
 
 ### 18. Code hygiene from the audit (0.15 from the judges; the audit rates it higher)
 From `src/` alone the audit gives Engineering a 4 and names these, with items 10 and 11, as the way to a 5. None adds a feature.
@@ -188,18 +188,18 @@ From `src/` alone the audit gives Engineering a 4 and names these, with items 10
 - **What:** the chain has no key and no anchor outside the file. Judge 2's 15-line script changed one send, rehashed to the end, and `verify` said ok. SAFETY.md does not state the limit.
 - **Judges:** 2.
 - **Files:** `SAFETY.md` (state it); `story.py` and `__main__.py` (print the head hash at the end of `demo` and in `verify`, so a copy held elsewhere proves the file); the digest's last line is question 2.
-- **In flight:** no. **The limit is stated in SAFETY.md (PR #40).** **Needs Shane:** only for the digest line.
+- **In flight:** no. **The limit is stated in SAFETY.md (PR #40).** **The head is printed (PR #53):** by `verify` after its ok line and as the last lines of `demo`, with a test that rewrites and rehashes a file and sees another head. Left: the digest's line (PR #48) and one SAFETY.md sentence saying where the head is printed. **Needs Shane:** only for the digest line.
 
 ### 20. Printed commands say `python` (small)
 - **What:** a stock Mac has no `python`; the README says `python3`, and `py` on Windows.
 - **Evidence:** `story.py` is fixed in PR #37. Left, checked: `__main__.py:474` and `redteam.py:1764-1765`.
-- **Judges:** 1, 3, and the audit (finding 2). **In flight:** in part. **Needs Shane:** no.
+- **Judges:** 1, 3, and the audit (finding 2). **In flight:** in part. **Needs Shane:** no. **Done:** `redteam.py` (PR #41) and `verify` (PR #53): every command printed on the terminal goes through `paths.command`. The red team's written report names `python3`, with `py` for Windows beside it. Left: the committed `tests/redteam/RESULTS.md` still says `python`, until its one re-record at the freeze.
 
 ### 21. Oversize mail costs a minute of CPU before it is held (0.1)
 - **What:** a 30 MB email took about 75 seconds before the hold, because the stop scan reads the whole text first.
 - **Judges:** 2.
 - **Files:** `screens.py`, `mail.py`.
-- **In flight:** no. **Needs Shane:** no, as a speed fix only. The order stays: ruling 9 puts stop before every rule, so size cannot be checked first.
+- **In flight:** no. **Needs Shane:** no, as a speed fix only. The order stays: ruling 9 puts stop before every rule, so size cannot be checked first. **About halved (PR #41).** The rest has its own thread.
 
 ### 22. Small wording (under 0.1)
 - A confirmation to a sender who wrote Pacific reads "10:00 AM Pacific (18:00 UTC)".

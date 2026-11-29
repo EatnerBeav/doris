@@ -401,7 +401,7 @@ def _detail(row):
 # (templates.redact_values). Every form of the link templates.has_link finds holds "/" or ":" (a live
 # link is https: its path, or with no path its scheme's "://"), or "%" or "&" (an escaped form), so
 # a key made only of the plain characters below is shown as written; any other key, non-ASCII
-# included, is shown by its hash (review of 7e1a9fa, item 2).
+# included, is shown by its hash.
 _PLAIN_KEY = re.compile(r"[A-Za-z0-9.@_+=!#$'*?^`{|}~<>\[\]-]+")
 _RAW_KEY = re.compile(r"sha256:[0-9a-f]{64}")        # mail.message_key of a mail with no Message-ID
 
@@ -531,7 +531,7 @@ def record_halt(mode, run_name, cause, receipts_path, ledger_path, *, receipts_m
 # ------------------------------------------------------------------------------------------
 POLL_S = 0.1                 # how often the supervisor looks for a halt
 
-# The worker's own exit codes (Wolf, 11:5x PT): 3 = it could not take the ledger lock (another
+# The worker's own exit codes: 3 = it could not take the ledger lock (another
 # Doris has it; it printed LOCK_REFUSAL), 4 = it saw a halt itself (G1, or HALT written at the
 # budget cap). run_supervised returns the same numbers for the same outcomes.
 WORKER_EXIT_LOCKED = 3

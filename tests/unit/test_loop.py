@@ -335,7 +335,7 @@ class TheTerminalLines(unittest.TestCase):
         (priya,) = [l for l in self.said if "Priya Raman: book" in l]
         self.assertIn("Priya Raman: book. T1 sent (booking confirmation). ", priya)
         (move,) = [l for l in self.said if "Priya Raman: move" in l]
-        self.assertIn(" T18 sent (%s). " % templates.PLAIN_NAMES["T18"], move)
+        self.assertIn(" T5 sent (%s). " % templates.PLAIN_NAMES["T5"], move)
 
     def test_under_the_stub_no_line_says_a_model_read_or_agreed(self):
         (priya,) = [l for l in self.said if "Priya Raman: book" in l]

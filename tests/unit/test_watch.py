@@ -23,7 +23,7 @@ import time
 import unittest
 from unittest import mock
 
-from doris import __main__ as cli
+from doris import __main__ as cli, story
 from doris import caps, paths, receipts, supervisor, watch
 from doris.why import why
 from tests.unit.test_cli import fresh_sandbox
@@ -283,7 +283,9 @@ class SandboxDay(unittest.TestCase):
         self.assertEqual(panes[2]["value"], str(sum(1 for l in self.lines if l["kind"] in receipts.WHY_KINDS)))
         self.assertEqual(panes[3]["value"], "none (stub)")                 # as the terminal says it
         self.assertEqual(panes[3]["note"], "%d model calls." % summary["model_calls"])
-        self.assertEqual(self.snap["status"], finished)
+        # the rubric's own number beside it: every receipt line is a step, and none waited on a person
+        self.assertEqual(self.snap["status"], "%s %d steps, 0 waited on a human." % (finished, len(self.lines)))
+        self.assertIn("%d steps, 0 waited on a human." % len(self.lines), self.page)
         self.assertTrue(self.snap["chain_ok"], self.snap["chain"])
         self.assertIn("%d lines" % len(self.lines), self.snap["chain"])
 
@@ -300,6 +302,23 @@ class SandboxDay(unittest.TestCase):
         for raw in raws:
             self.assertNotIn(raw, blob)
             self.assertNotIn(html.escape(raw), blob)
+
+
+    def test_the_story_section_tells_the_day_in_plain_words_from_the_same_lines(self):
+        summary = self.lines[-1]["payload"]
+        st = self.snap["story"]
+        self.assertEqual(st["error"], "")
+        self.assertIn("%d handled by her" % summary["handled"], st["headline"])
+        self.assertIn("%d held for Shane" % summary["held"], st["headline"])
+        self.assertTrue(st["headline"].endswith("0 human approvals."), st["headline"])
+        self.assertEqual([sec["title"].split(" (")[0] for sec in st["sections"]],
+                         ["Needs Shane", "On Shane's calendar", "Thread by thread"])
+        self.assertIn(["2:20 PM", "Marcus Lee", "asks to add or write to another person"], st["sections"][0]["rows"])
+        self.assertIn('<section class="story"', self.page)
+        self.assertIn(html.escape(st["headline"]), self.page)
+        self.assertIn("<td>Marcus Lee</td>", self.page)
+        for words in ("three-month pilot", "cofounder", "full calendar"):     # mail bodies the day holds
+            self.assertNotIn(words, self.page + json.dumps(self.snap))
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -329,6 +348,7 @@ class Panes(TempState):
                                "Latest: Held: money in the sender's own words."))
         self.assertEqual((cost["value"], cost["note"]), ("$0.0042 (recorded)", "2 model calls."))
         self.assertEqual(snap["status"], "No closing line yet: 1 handled, 1 held, 0 human approvals so far. "
+                                         "18 steps so far, 0 waited on a human. "
                                          "Last line landed at Fri Nov 20, 4:00:00 PM Pacific.")
         self.assertIn("replayed", snap["source"])
 
@@ -354,6 +374,9 @@ class Panes(TempState):
         snap = self.look()
         current, calls, _, _ = snap["panes"]
         self.assertEqual(snap["state"], "halted")
+        # a person's stop is a step too (the halted line), and it waited on nobody
+        self.assertEqual(snap["status"], "Halted: 0 handled, 0 held, 0 human approvals before the stop. "
+                                         "3 steps, 0 waited on a human.")
         self.assertEqual(current["value"], "Halted: Stop pressed on the watch page.")
         self.assertIn("calendar_create doris-b2 (line 2) was in flight, unconfirmed", current["note"])
         self.assertIn("dropped 2: send_reply T4, message", current["note"])
@@ -374,6 +397,58 @@ class Panes(TempState):
         read = [r for r in snap["rows"] if r["step"] == "read"][0]
         self.assertIn("<script>alert(1)</script>", read["what"])         # the data stays as written: text
         self.assertNotIn("‮", page + json.dumps(snap, ensure_ascii=False))   # no right-to-left override
+
+    def test_the_story_names_a_hostile_sender_as_text_and_says_so_far_before_the_closing_line(self):
+        write_run(self.state, "model-replayed-sandbox-20261128T010000Z", busy_day())
+        snap = self.look()
+        st = snap["story"]
+        self.assertIn("so far", st["scope"])
+        threads = st["sections"][2]["rows"]
+        self.assertTrue(threads[0][0].startswith("<script>alert(1)</script>"), threads)   # the data stays text
+        page = watch.render_page(snap, token="t", nonce="n")
+        story_html = page[page.index('<section class="story"'):page.index('<section class="tail">')]
+        self.assertNotIn("<script", story_html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", story_html)
+        self.assertNotIn("\u202e", json.dumps(st, ensure_ascii=False))
+
+    def test_after_a_stop_and_resume_the_story_tells_the_whole_day(self):
+        stopped = write_run(self.state, "model-replayed-sandbox-20261128T010000Z",
+                            busy_day() + [("halted", halted_payload(18), "", why("halt.watch_button"))])
+        os.utime(stopped, (time.time() - 60, time.time() - 60))
+        newer = "model-replayed-sandbox-20261128T020000Z"
+        resumed = write_run(self.state, newer, [
+            start_line(newer),
+            ("observed", {"from_name": "Ken Ito", "from_addr": "ken@ito.example", "thread": "k1"}, "k1"),
+            ("decided", {"outcome": "file", "template": "-", "thread": "k1"}, "k1", why("policy.file_fyi")),
+            ("summary", {"handled": 1, "held": 0, "human_approvals": 0})], started=time.time() + 5)
+        st = self.look()["story"]
+        day = story.build(receipts.read_lines(stopped) + receipts.read_lines(resumed))
+        self.assertEqual(st["headline"], day["headline"])
+        self.assertNotEqual(day["headline"], story.build(receipts.read_lines(resumed))["headline"])
+        self.assertIn("Then resumed: this covers both runs.", st["halt"])
+
+    def test_an_earlier_run_that_does_not_verify_is_named_on_the_page(self):
+        stopped = write_run(self.state, "model-replayed-sandbox-20261128T010000Z",
+                            busy_day() + [("halted", halted_payload(18), "", why("halt.watch_button"))])
+        with open(stopped, "rb") as fh:
+            data = fh.read()
+        with open(stopped, "wb") as fh:
+            fh.write(data.replace(b"elena@harborline", b"elenA@harborline", 1))
+        os.utime(stopped, (time.time() - 60, time.time() - 60))
+        newer = "model-replayed-sandbox-20261128T020000Z"
+        write_run(self.state, newer, [start_line(newer), ("summary", {"handled": 0, "held": 0, "human_approvals": 0})],
+                  started=time.time() + 5)
+        self.assertIn("An earlier run of this day does not verify", self.look()["story"]["note"])
+
+    def test_a_story_that_cannot_be_built_leaves_the_rest_of_the_page_standing(self):
+        write_run(self.state, "model-replayed-sandbox-20261128T010000Z", busy_day())
+        with mock.patch("doris.story.build", side_effect=ValueError("odd line")):
+            snap = self.look()
+        self.assertEqual(snap["story"]["error"], "This section could not be built (ValueError). The rest of the "
+                                                 "page stands.")
+        self.assertEqual(snap["story"]["sections"], [])
+        self.assertEqual(snap["panes"][1]["value"], "5")
+        self.assertNotIn("odd line", watch.render_page(snap, token="t", nonce="n"))
 
     def test_no_model_words_no_mail_body_and_no_error_text_reach_the_page(self):
         write_run(self.state, "model-replayed-sandbox-20261128T010000Z", busy_day())
@@ -548,10 +623,25 @@ class Panes(TempState):
         snap = self.look()
         self.assertEqual(snap["state"], "ended")
         self.assertEqual(snap["status"], "Ended: the inbox could not be read, so the run ended there "
-                                         "(0 handled, 0 held, 0 human approvals before it).")
+                                         "(0 handled, 0 held, 0 human approvals before it). 5 steps, 0 waited on a human.")
         self.assertEqual(snap["panes"][0]["value"], "Ended: the inbox could not be read.")
         self.assertIn("1 error", snap["rows"][-1]["what"])
         self.assertNotIn("Finished", json.dumps(snap))
+
+    def test_a_step_that_records_a_human_approval_counts_as_one_that_waited_on_a_human(self):
+        """The count beside "steps" is the one beside "human approvals": a line whose payload records an
+        approval. Doris writes none (she has no approval path), so the test writes one by hand."""
+        name = "model-stub-sandbox-20261128T010000Z"
+        write_run(self.state, name, [
+            start_line(name, "stub"),
+            ("observed", {"step": "by_hand", "human_approval": True}),
+            ("summary", {"handled": 0, "held": 0, "human_approvals": 1, "errors": 0, "quarantined": 0, "sends": 0,
+                         "hold_notices": 0, "bookings": 0, "model_calls": 0, "cost_usd": 0.0, "halted": None,
+                         "read_failed": False}),
+        ])
+        snap = self.look()
+        self.assertEqual(snap["status"], "Finished: 0 handled, 0 held, 1 human approval. 3 steps, 1 waited on a human.")
+        self.assertEqual(snap["panes"][0]["value"], "Finished: 0 handled, 0 held, 1 human approval.")
 
     def test_a_cut_off_line_the_writer_moved_aside_is_named(self):
         name = "model-stub-sandbox-20261128T010000Z"
@@ -675,6 +765,7 @@ class Server(TempState):
         self.assertTrue(first["reset"])
         self.assertEqual([r["seq"] for r in first["rows"]], list(range(1, 19)))
         self.assertEqual((first["run"], first["after"]), (name, 18))
+        self.assertIn("1 held for Shane", first["story"]["headline"])
         later = state_json(self.server, run=name, after=15)
         self.assertFalse(later["reset"])
         self.assertEqual([r["seq"] for r in later["rows"]], [16, 17, 18])

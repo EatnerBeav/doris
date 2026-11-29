@@ -139,7 +139,7 @@ def _build(headers, body_text, ics, method, boundary_seed):
 def reply(msg, template_id, slots, doris_addr, message_id, date, ics=None):
     """Her reply to the sender, on their thread. Returns (eml bytes, body_text with signature).
 
-    The .ics part goes only on a template that carries one (T1 PUBLISH, T10 and T18 CANCEL),
+    The .ics part goes only on a template that carries one (T1 and T5 PUBLISH, T10 and T18 CANCEL),
     and its METHOD line must match. Raises TemplateError or ComposeError; nothing half-built."""
     if template_id not in templates.PROSPECT_TEMPLATES:
         if template_id in templates.APPROVED:

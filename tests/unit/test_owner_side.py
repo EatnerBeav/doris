@@ -258,12 +258,16 @@ class ADaysDigest(fu.Base):
         s = self.run_once()
         lines = receipts.read_lines(s.receipts_path)
         day = digest.build(lines, AT_5PM, verified=True)
-        self.assertEqual([(b["name"], b["minutes"]) for b in day["booked"]], [("Marcus Lee", 30)])
+        # Priya's move to one clear time is the new time booked and the old one cancelled (her calendar
+        # calls say so; no line of the move's own is read). Sam's clash is neither: he was offered times.
+        self.assertEqual([(b["name"], b["start"], b["minutes"]) for b in day["booked"]],
+                         [("Marcus Lee", fu.utc("2026-12-03T17:00:00Z"), 30),
+                          ("Priya Raman", fu.utc("2026-12-03T22:00:00Z"), 30)])
         self.assertEqual([(c["name"], c["start"], c["held"]) for c in day["cancelled"]],
-                         [("Priya Raman", WED_11, False)])       # Sam's clash is neither: he was offered times
+                         [("Priya Raman", WED_11, False)])
         self.assertEqual(day["head"], (lines[-1]["seq"], lines[-1]["hash"]))
         self.assertRegex(templates.render("S2", day).split("\n")[-1],
-                         r"Receipts verify: yes\. Chain head: line %d, [0-9a-f]{64}\.$" % lines[-1]["seq"])
+                         r"Receipts verify: yes\. Chain head when this was counted: line %d, [0-9a-f]{64}\.$" % lines[-1]["seq"])
 
 
 class TheTrapReport(unittest.TestCase):

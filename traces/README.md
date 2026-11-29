@@ -15,6 +15,8 @@ Claude reads the mail; her sends and bookings are real, to our own test accounts
 
 | Trace | When | Code | Model calls, cost | Outcome |
 |---|---|---|---|---|
+| [live-run-20261128T232046Z](live-run-20261128T232046Z/) | Sat Nov 28, 3:20 PM to 5:02 PM | `cda4484` | 0, $0 | pass: the first live run on ledger schema 4. No mail came in (the rehearsal's two test emails were not sent). 11 passes, each read her inbox and her 5 bookings on the calendar; the 5:00 PM digest went to the owner and was found in Sent. Its "Handled 16, held 1" counts the three live runs since her ledger began (2 + 14 + 0 handled), not this run. 0 approvals; stopped by `stop`, dead in 60 ms |
+| [live-run-20261128T153848Z](live-run-20261128T153848Z/) | Sat Nov 28, 7:38 AM to 9:25 AM | `5be0658` | 13, $0.0485 | pass: 15 emails from our test sender ([live-loop-20261128T153848Z](live-loop-20261128T153848Z/) is the sender's log): 14 handled, 1 held, 11 sent, 0 approvals; stopped by `stop` |
 | [live-run-20261128T065251Z](live-run-20261128T065251Z/) | Fri Nov 27, 10:52 PM, to Sat 7:05 AM | `a13cadd` | 2, $0.0076 | pass: 2 handled, 0 held, 3 sent, 0 approvals; stopped by `stop` |
 | [live-smoke-20261128T055002Z](live-smoke-20261128T055002Z/) | Fri Nov 27, 9:50 PM | `cba484e` | 1, $0.0038 | pass: every live call, then one email end to end |
 | [live-smoke-20261128T051500Z](live-smoke-20261128T051500Z/) | Fri Nov 27, 9:15 PM | `19a36e3` | 1, $0.0038 | fail: the calendar write |

@@ -1,6 +1,6 @@
-"""python -m doris smoke: every live adapter call once, against the real servers, before a live run.
+"""python3 -m doris smoke: every live adapter call once, against the real servers, before a live run.
 
-Usage: python -m doris smoke [--env PATH] [--send-to ADDRESS]
+Usage: python3 -m doris smoke [--env PATH] [--send-to ADDRESS]
 
   --env PATH         the env file, read with envfile (default /root/doris-secrets/.env)
   --send-to ADDRESS  also send one plain test message, only ever to wolf.whizz@fastmail.com or

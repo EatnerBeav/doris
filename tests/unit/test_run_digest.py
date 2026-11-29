@@ -146,7 +146,7 @@ class DueAtFive(LongRun):
         # the chain's head (decision 114, call 2): the line and hash of her last receipt as the digest
         # was counted, which is that very line of this run's file
         lines = receipts.read_lines(s.receipts_path)
-        head = re.match(r"^Receipts verify: yes\. Chain head: line (\d+), ([0-9a-f]{64})\.$", body[1])
+        head = re.match(r"^Receipts verify: yes\. Chain head when this was counted: line (\d+), ([0-9a-f]{64})\.$", body[1])
         self.assertIsNotNone(head, body[1])
         self.assertEqual(lines[int(head.group(1)) - 1]["hash"], head.group(2))
         self.assertEqual(lines[int(head.group(1))]["payload"].get("action"), "send_digest")   # its gate line is next
@@ -302,7 +302,7 @@ class Window(LongRun):
         self.assertEqual(sent[1][:3], ["Handled 1, held 1, human approvals 0. Tue Dec 1", "Held for you:",
                                        ELENA_HELD % "5:00"])
         self.assertRegex(sent[1][3], r"^Model calls 1, cost \$0\.0000\. Receipts verify: yes\. "
-                                     r"Chain head: line \d+, [0-9a-f]{64}\.$")
+                                     r"Chain head when this was counted: line \d+, [0-9a-f]{64}\.$")
 
     def test_receipts_verify_no_when_an_earlier_run_file_was_changed(self):
         first = self.run_once()
@@ -363,7 +363,7 @@ class FiniteRunWholeDay(LongRun):
         # the same digest, but for the chain's head: each names the last line of its own run's file
 
         def without_head(body):
-            return [re.sub(r" Chain head: line \d+, [0-9a-f]{64}\.$", "", line) for line in body]
+            return [re.sub(r" Chain head when this was counted: line \d+, [0-9a-f]{64}\.$", "", line) for line in body]
 
         self.assertNotEqual(resumed, in_one_go)
         self.assertEqual(without_head(resumed), without_head(in_one_go))
@@ -377,7 +377,7 @@ class FiniteRunWholeDay(LongRun):
         self.assertIn("Offered times to: Marcus Lee", body)                  # offered before the stop
         self.assertIn("Follow-ups filed: 1 nudge, 1 booking check.", body)  # filed before the stop
         self.assertIn(ELENA_HELD % "1:10", body)                             # held after the resume
-        self.assertTrue([l for l in body if "Receipts verify: yes. Chain head: line " in l], body)
+        self.assertTrue([l for l in body if "Receipts verify: yes. Chain head when this was counted: line " in l], body)
         self.assertIn("Booked: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 30 min", body)   # booked before the stop
 
     def test_a_message_read_again_after_the_stop_counts_once(self):

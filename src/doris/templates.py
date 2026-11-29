@@ -4,13 +4,14 @@ The model never writes a word that leaves the building. Code picks a template id
 policy table and passes typed slots: aware UTC datetimes, ints, a zone id, names and
 addresses from headers, and the meeting link by reference (MEETING_LINK). `render` returns
 the exact approved text ("/" on the template page is a line break here) or raises
-TemplateError. Source: templates.md (approved by Shane; T5, T6, T7, T8, T11, T14-T17, K1-K3 cut).
+TemplateError. Source: templates.md (approved by Shane; T6, T7, T8, T11, T14-T17, K1-K3 cut; T5, the
+move to one clear time, is back with ruling 7 as amended on Nov 28, decision 114).
 
 Times are rendered from UTC by code (templates.md, ruling 10):
 - offers (fmt_slot): Shane's zone first, the sender's zone in brackets when known and
   different, UTC when unknown: "Wed Dec 2, 11:00 AM Pacific (2:00 PM Eastern)". The S1 starter
   reply lists its times the same way, but Pacific alone when their zone is unknown.
-- T1, T10, T12 and T18's cancelled slot (fmt_theirs): the sender's zone first, Pacific in
+- T1, T5, T10, T12 and T18's cancelled slot (fmt_theirs): the sender's zone first, Pacific in
   brackets; unknown or Pacific shows Pacific and UTC.
 - UTC and fixed offsets are written on the 24-hour clock ("21:30 UTC"), as demo day shows.
 """
@@ -43,9 +44,10 @@ MEETING_LINK = _MeetingLinkRef()
 MEETING_LINK_ENV = "DORIS_MEETING_LINK"
 PLACEHOLDER_MEETING_LINK = "https://meet.example/doris-sandbox-room"   # sandbox only; live sets the env
 
-APPROVED = frozenset({"T1", "T2", "T3", "T4", "T9", "T10", "T12", "T13", "T18", "S1", "S2"})
+APPROVED = frozenset({"T1", "T2", "T3", "T4", "T5", "T9", "T10", "T12", "T13", "T18", "S1", "S2"})
 PROSPECT_TEMPLATES = frozenset(t for t in APPROVED if t.startswith("T"))
-ICS_METHOD = {"T1": "PUBLISH", "T10": "CANCEL", "T18": "CANCEL"}   # templates that carry an .ics
+# Templates that carry an .ics. T5's is the entry for the new time, in T1's form: one file, one event.
+ICS_METHOD = {"T1": "PUBLISH", "T5": "PUBLISH", "T10": "CANCEL", "T18": "CANCEL"}
 
 # What each template says, in a few plain words, for a terminal line beside its code ("T1 sent
 # (booking confirmation)"). Taken from the approved text below; never sent, never in a receipt.
@@ -54,6 +56,7 @@ PLAIN_NAMES = {
     "T2": "times offered",                               # "Shane is available at any of these ..."
     "T3": "three more times offered",                    # "Here are three more times Shane is available ..."
     "T4": "that time is not available, others offered",  # "Shane isn't available at ..., but is available at ..."
+    "T5": "move confirmed",                              # "Done. Your call with Shane has moved from ... to ..."
     "T9": "one more try",                                # "One more try: Shane is still available at ..."
     "T10": "cancellation confirmed",                     # "Done. Your call with Shane on ... is cancelled ..."
     "T12": "offered times listed again",                 # "I couldn't match that ..., so here they are again"
@@ -507,6 +510,15 @@ def _t1(s):
             "To move or cancel, reply on this thread."]
 
 
+def _t5(s):
+    """The move to one clear time (ruling 7): both times as T1 shows one, the sender's zone first."""
+    _need(s, ("old_start", "start", "duration", "zone"))
+    old, new = _aware(s["old_start"], "old_start"), _aware(s["start"])
+    d, z = _duration(s["duration"]), _zone(s["zone"])
+    return ["Done. Your call with Shane has moved from %s to %s, %s." % (fmt_theirs(old, z), fmt_theirs(new, z), _min(d)),
+            "The updated calendar file is attached."]
+
+
 def _offer(s, lo, hi, head):
     _need(s, ("slots", "duration", "zone"))
     times, d, z = _times(s["slots"], lo, hi), _duration(s["duration"]), _zone(s["zone"])
@@ -751,12 +763,15 @@ def _s2(s):
         if (not s["verified"] or not isinstance(head, (list, tuple)) or len(head) != 2
                 or not isinstance(head[1], str) or not _SHA256_HEX.match(head[1])):
             raise TemplateError("head is (line, sha256 hex) of a chain that verified, or None")
-        verify += " Chain head: line %d, %s." % (_int(head[0], 1, 10 ** 9, "head line"), head[1])
+        # "when this was counted": her digest's own gate and send lines follow it, so this is never the
+        # head `verify` prints for the finished run. It is this line's hash, in this run's file.
+        verify += " Chain head when this was counted: line %d, %s." % (_int(head[0], 1, 10 ** 9, "head line"),
+                                                                       head[1])
     lines.append(("Model calls %d, cost $%.4f. %s" % (c, cost, verify)) if c else verify)
     return lines
 
 
-_RENDER = {"T1": _t1, "T2": _t2, "T3": _t3, "T4": _t4, "T9": _t9, "T10": _t10, "T12": _t12,
+_RENDER = {"T1": _t1, "T2": _t2, "T3": _t3, "T4": _t4, "T5": _t5, "T9": _t9, "T10": _t10, "T12": _t12,
            "T13": _t13, "T18": _t18, "S1": _s1, "S2": _s2}
 
 

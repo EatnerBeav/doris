@@ -96,6 +96,25 @@ class BuildTest(unittest.TestCase):
         self.assertTrue(body.startswith("Handled 13, held 2, human approvals 0. Tue Dec 1\nHeld for you:\n"))
         self.assertTrue(body.endswith("Model calls 9, cost $0.0270. Receipts verify: yes."))
 
+    def test_a_move_to_one_clear_time_leaves_nobody_waiting_to_pick(self):
+        # ruling 7 as amended: the new time is booked, so no offer on the thread is still open
+        for code in ("policy.move_book_first", "policy.resume_move"):
+            r = Receipts()
+            r.observed("1", "priya@northwind.example", "Priya Raman", "t-priya")
+            r.add("decided", "1", {"thread": "t-priya"}, "policy.offer_no_clear_time", cond="B5")
+            r.observed("2", "priya@northwind.example", "Priya Raman", "t-priya")
+            r.add("decided", "2", {"thread": "t-priya"}, code)
+            self.assertEqual(digest.build(r.lines, NOW)["offered_to"], [], code)
+
+    def test_a_move_whose_time_was_not_available_waits_on_the_times_she_offered(self):
+        r = Receipts()
+        r.observed("1", "priya@northwind.example", "Priya Raman", "t-priya")
+        r.add("decided", "1", {"thread": "t-priya"}, "policy.book_clear_time")
+        r.observed("2", "priya@northwind.example", "Priya Raman", "t-priya")
+        r.add("decided", "2", {"thread": "t-priya"}, "policy.move_book_first")       # the plan
+        r.add("decided", "2", {"thread": "t-priya"}, "policy.move_conflict", rule="overlap")
+        self.assertEqual(digest.build(r.lines, NOW)["offered_to"], ["Priya Raman"])
+
     def test_verify_unknown_reads_no(self):
         self.assertFalse(digest.build([], NOW)["verified"])
         self.assertEqual(templates.render("S2", digest.build([], NOW)),
@@ -423,7 +442,7 @@ class BuildTest(unittest.TestCase):
         s = digest.build(r.lines, NOW, verified=True)
         self.assertEqual(s["head"], (len(r.lines), head))
         self.assertTrue(templates.render("S2", s).endswith(
-            "Receipts verify: yes. Chain head: line %d, %s." % (len(r.lines), head)))
+            "Receipts verify: yes. Chain head when this was counted: line %d, %s." % (len(r.lines), head)))
         self.assertIsNone(digest.build(r.lines, NOW, verified=False)["head"])
         self.assertIsNone(digest.build(r.lines, NOW)["head"])
         r.lines[-1]["hash"] = "y"                                # not a hash: nothing is shown as one
