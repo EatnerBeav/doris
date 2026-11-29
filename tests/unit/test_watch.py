@@ -593,7 +593,8 @@ class Panes(TempState):
         snap = self.look()
         self.assertEqual(len(snap["rows"]), 8)
         self.assertEqual(snap["panes"][3]["value"], "unknown")
-        self.assertEqual(snap["panes"][3]["note"], "1 model call. The costs on lines 3, 4 can't be read.")
+        # a replayed call counts once an answer came back for it (counts.tally): these two name no call
+        self.assertEqual(snap["panes"][3]["note"], "0 model calls. The costs on lines 3, 4 can't be read.")
         page = watch.render_page(snap, token="t", nonce="n")
         self.assertIn('name="token"', page)
         json.dumps(snap)

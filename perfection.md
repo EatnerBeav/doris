@@ -65,6 +65,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Files:** one counting function in a new module, then `story.py`, `digest.py`, `replay.py`, `watch.py`, `__main__.py` (the closing line, `:403`), `loop.py` (`count_outcomes` only).
 - **In flight:** in part. The whole-day digest after a resume is with the follow-up thread; the whole-day story is PR #37. The repeat, the model-call counts and the labels are not.
 - **Needs Shane:** no. The fix carries a test that redelivers every demo email and checks the three totals match.
+- **Done in part (Sun Nov 29, `counts.py`):** one counting module, `src/doris/counts.py`. The story, the watch page, replay and a live trace's manifest read it, so they state the same handled, held, human approvals and model calls. A message delivered again is a repeat: never a second message, never the reason a hold leaves "Needs Shane", and the story says once how many were dropped. Once held, a message stays held. A replayed call with no recorded answer is not a model call. `tests/unit/test_counts.py` runs the demo day with every email delivered twice and holds every count equal. Every committed live trace's manifest still agrees with its receipts under the one count. **Left, in files other threads hold today:** the run's closing line and the digest (`loop.count_outcomes`, `digest.build`), "Staged fault ...: no effect" (`loop.py`), and "Needs Shane" naming a failed lookup "the calendar didn't answer twice" (the approved notice phrase, `templates.py`).
 
 ### 6. The live evidence is thin (1.5)
 - **What:** one live run is committed: 8 hours, 2 emails, both from our own test sender.
@@ -188,7 +189,7 @@ From `src/` alone the audit gives Engineering a 4 and names these, with items 10
 - **What:** the chain has no key and no anchor outside the file. Judge 2's 15-line script changed one send, rehashed to the end, and `verify` said ok. SAFETY.md does not state the limit.
 - **Judges:** 2.
 - **Files:** `SAFETY.md` (state it); `story.py` and `__main__.py` (print the head hash at the end of `demo` and in `verify`, so a copy held elsewhere proves the file); the digest's last line is question 2.
-- **In flight:** no. **The limit is stated in SAFETY.md (PR #40).** **The head is printed (PR #53):** by `verify` after its ok line and as the last lines of `demo`, with a test that rewrites and rehashes a file and sees another head. Left: the digest's line (PR #48) and one SAFETY.md sentence saying where the head is printed. **Needs Shane:** only for the digest line.
+- **In flight:** no. **The limit is stated in SAFETY.md (PR #40).** **The head is printed (PR #53):** by `verify` after its ok line and as the last lines of `demo`, with a test that rewrites and rehashes a file and sees another head. Left: the digest's line (PR #48) and one SAFETY.md sentence saying where the head is printed. **The steps count is on demo's last screen (Sun Nov 29, `counts.py`):** "Receipts: N lines, chain verified. N steps, 0 waited on a human.", the watch page's own words; the digest's copy waits for PR #48. **Needs Shane:** only for the digest line.
 
 ### 20. Printed commands say `python` (small)
 - **What:** a stock Mac has no `python`; the README says `python3`, and `py` on Windows.
@@ -199,12 +200,12 @@ From `src/` alone the audit gives Engineering a 4 and names these, with items 10
 - **What:** a 30 MB email took about 75 seconds before the hold, because the stop scan reads the whole text first.
 - **Judges:** 2.
 - **Files:** `screens.py`, `mail.py`.
-- **In flight:** no. **Needs Shane:** no, as a speed fix only. The order stays: ruling 9 puts stop before every rule, so size cannot be checked first. **About halved (PR #41).** The rest has its own thread.
+- **In flight:** no. **Needs Shane:** no, as a speed fix only. The order stays: ruling 9 puts stop before every rule, so size cannot be checked first. **About halved (PR #41).** **Done (PR #57):** the stop scan, the sensitive checks and the reader read a body once. A 30 MB email of plain words is held in 5.0 s (28.9 s before), one of log lines full of numbers in 11.1 s (93.7 s). Speed only: the old code is kept word for word in `tests/unit/slow_screens.py` and `tests/unit/test_fast_screens.py` holds the new code to the same answers.
 
 ### 22. Small wording (under 0.1)
 - A confirmation to a sender who wrote Pacific reads "10:00 AM Pacific (18:00 UTC)".
 - A move's reply writes the cancelled time zone-first one way and the offered times the other.
-- The digest says "Model calls" in a stand-in run.
+- The digest says "Model calls" in a stand-in run. **The story's line is fixed (Sun Nov 29, `counts.py`):** "Stand-in calls 9, cost none (stub)", as the run's closing line says it. The digest's own line is left (`templates.py`).
 - `story.py` and SAFETY.md on the gate count: fixed in PR #37.
 
 ## Left as it is

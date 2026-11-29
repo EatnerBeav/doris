@@ -245,7 +245,7 @@ def closing_lines(path, width=None):
     result, lines = receipts.verified_lines(path, finished=True)
     if not result.ok or not lines:
         return []
-    width = width or story._width()          # noqa: SLF001 - the story's own width, so the two wrap alike
+    width = width or story.terminal_width()  # the story's own width, so the two wrap alike
     out = []
     n = held_unread(story.with_earlier_runs(path, lines)[0]) if _day_finished(lines) else 0
     if n:

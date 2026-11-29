@@ -26,7 +26,7 @@ import os
 import re
 import shutil
 
-from . import paths, receipts
+from . import counts as counts_mod, paths, receipts
 from .why import FOLLOW_UP_WORDS, gone_notice
 
 UTC = _dt.timezone.utc
@@ -121,14 +121,13 @@ def measured_cost(lines):
 
 def counts(lines):
     """What the run did, counted from its receipts."""
-    from .loop import count_outcomes
     calls = list(_calls(lines).values())
-    out = {"messages": sum(1 for l in lines if l["kind"] == "observed" and l["payload"].get("step") != "start"),
-           "model_calls": sum(1 for c in calls if c.get("call") == "model"),
-           "sends": sum(1 for c in calls if c.get("call") == "send"),
-           "errors": sum(1 for l in lines if l["kind"] == "error")}
-    out.update(count_outcomes(lines))
-    return out
+    tally = counts_mod.tally(lines)         # handled, held, approvals and model calls: one count for every screen
+    return {"messages": sum(1 for l in lines if l["kind"] == "observed" and l["payload"].get("step") != "start"),
+            "model_calls": tally["model_calls"],
+            "sends": sum(1 for c in calls if c.get("call") == "send"),
+            "errors": sum(1 for l in lines if l["kind"] == "error"),
+            "handled": tally["handled"], "held": tally["held"], "human_approvals": tally["human_approvals"]}
 
 
 def judge_run(receipts_path, exit_code):

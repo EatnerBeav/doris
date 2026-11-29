@@ -40,8 +40,7 @@ from collections import namedtuple
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from . import paths, receipts, story, supervisor, zones
-from .loop import count_outcomes
+from . import counts as counts_mod, paths, receipts, story, supervisor, zones
 from .shapes import CLASSES
 from .why import gone_notice
 from .why import FOLLOW_UP_WORDS
@@ -541,12 +540,12 @@ def snapshot(run):
     mode = (_str(_payload(start).get("mode")) if start else None) or run.mode
     rows = [row(l) for l in lines]
 
-    tally = count_outcomes([dict(l, payload=_payload(l)) for l in lines])
+    tally = counts_mod.tally(lines)
     counts = "%d handled, %d held, %s" % (tally["handled"], tally["held"],
                                           _s(tally["human_approvals"], "human approval"))
     # The rubric's own number for autonomy: how many steps she recorded, and how many of them waited on a
     # person. A step is a receipt line that verified; one that waited on a human is one that records a
-    # human approval, the same count as the one above (loop.count_outcomes). A person's stop is a step
+    # human approval, the same count as the one above (counts.tally). A person's stop is a step
     # too (the halted line), and it waited on nobody: so "waited on", not "with".
     def steps(so_far=""):
         return " %s%s, %d waited on a human." % (_s(len(lines), "step"), so_far, tally["human_approvals"])
@@ -559,7 +558,7 @@ def snapshot(run):
     calls = [l for l in lines if l.get("kind") == "called"]
     failed = sum(1 for l in lines if l.get("kind") == "result" and _payload(l).get("ok") is not True)
     decisions = [l for l in lines if l.get("kind") in receipts.WHY_KINDS]
-    model_calls = sum(1 for l in calls if _payload(l).get("call") == "model")
+    model_calls = tally["model_calls"]          # a call with no recorded answer never ran: not a call
     since = " Last line landed at %s." % _clock(landed) if landed is not None else ""
 
     if last is None:
