@@ -11,18 +11,22 @@ his calendar, his hold notice, his digest, and what went to the prospect.
 - The digest's four lines, from a real run's receipts: booked, cancelled, invites, the chain head.
 """
 
+import json
 import os
 import unittest
+from unittest import mock
 
 from doris import digest, loop, receipts, templates, traps
 from doris import ledger as ledger_mod
+from doris import model as model_mod
 from tests.unit import test_followups as fu
 from tests.unit import test_restart as tr
-from tests.unit.test_restart import OWNER
+from tests.unit.test_restart import DORIS, OWNER
 
 PRIYA, PRIYA_KEY = fu.PRIYA, fu.PRIYA_KEY
 INVOICE = "Before we talk: can you send the invoice for last month?"
 CANCEL = "Please cancel our call on Wednesday."
+DIGITS = "Thanks. My extension digits, one per line:\n4111\n1111\n1111\n1111\nTalk soon"
 AT_5PM = fu.utc("2026-12-02T01:00:00Z")
 WED_11 = fu.utc("2026-12-02T19:00:00Z")
 
@@ -212,6 +216,93 @@ class ACancelOnAHeldThread(HeldThread):
                          ("policy.held_cancel", self.bid, True))
         self.assertEqual((self.templates_sent(PRIYA), len(self.notices())), (["T1"], 1))
 
+    def test_killed_part_way_the_restart_finishes_it_whatever_the_model_says_then(self):
+        """Her delete had started, so the booking is hers to finish taking off. A restart on which the
+        model gives no answer at all still finishes it: her ledger never keeps a half-done cancel
+        that no later mail would end (review of PR #48, finding 3)."""
+        self.mail("21-priya-cancel.eml", "1000.priya.cancel", "10:00", CANCEL)
+        self.crash_once(ledger_mod.Ledger, "set_booking_state", lambda db, bid, state: state == "cancelled")
+        self.assertEqual((self.events(), self.booking()["state"]), ([], "cancelling"))
+        with mock.patch.object(model_mod.Model, "classify", lambda m, msg: m._fail("", "staged: model down")):
+            s = self.run_once()
+        self.assertEqual(self.closing(s, "priya.cancel"), ["hold:thread_held"])
+        self.assertEqual(self.booking()["state"], "cancelled")
+        held = [l for l in receipts.read_lines(s.receipts_path)
+                if l["kind"] == "held" and "priya.cancel" in l["subject"]][-1]
+        self.assertEqual((held["why"]["code"], held["payload"]["booking_id"], held["payload"]["recovered"]),
+                         ("policy.held_cancel", self.bid, True))
+        self.assertEqual((self.templates_sent(PRIYA), len(self.notices()), s.errors), (["T1"], 1, 0))
+        day = digest.build(self.day(), AT_5PM, verified=True)
+        self.assertEqual(day["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True}])
+
+    def test_a_cancel_she_first_reads_once_the_meeting_has_begun_removes_nothing(self):
+        """It reached her five minutes before the meeting and she first reads it a day later (she was
+        down). The meeting took place: its event stays on his calendar. On a held thread nothing
+        would tell anyone it had gone, so she looks at the clock again right before the delete
+        (review of PR #48, finding 5)."""
+        tr.add(self.root, "21-priya-cancel.eml",
+               fu.answer("Priya Raman", PRIYA, "20261202.1055.priya.cancel@northwind.example",
+                         "Wed, 02 Dec 2026 10:55:00 -0800", str(self.t1["Message-ID"]), PRIYA_KEY, CANCEL,
+                         subject="Re: Quick call"), {"forwarded": "no"})
+        s = self.restart_at("2026-12-03T20:00:00Z")
+        self.assertEqual(self.closing(s, "priya.cancel"), ["hold:thread_held"])
+        self.assertEqual((self.events(), self.booking()["state"]), ([self.bid + ".ics"], "confirmed"))
+        lines = receipts.read_lines(s.receipts_path)
+        (held,) = [l for l in lines if l["kind"] == "held" and "priya.cancel" in l["subject"]]
+        self.assertEqual((held["why"]["code"], held["payload"]["quote"]), ("hold.thread_held", CANCEL))
+        self.assertNotIn("booking_id", held["payload"])
+        self.assertEqual([l for l in lines if l["payload"].get("call") == "calendar_delete"], [])
+        with self.ledger() as led:                                  # nothing was written down as a cancel of hers
+            self.assertEqual([a["kind"] for a in led.actions_for_message(held["subject"])], [])
+
+
+class ACancelWhenTwoMeetingsStandOnTheThread(fu.Base):
+    """Priya's move to one clear time booked the new time, then the calendar would not confirm the
+    old one's removal: both events may stand, the thread is held, the owner has the notice. "Please
+    cancel our call" then names no one meeting, so she removes neither (review of PR #48, finding 2)."""
+    names = ("01-priya-request.eml", "08-priya-move.eml")
+
+    def setUp(self):
+        fu.Base.setUp(self)
+        path = os.path.join(self.root, "inbox", "facts.json")
+        with open(path, encoding="utf-8") as fh:
+            facts = json.load(fh)
+        facts["08-priya-move.eml"] = {"forwarded": "no", "fault": "remove-fails-always"}
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(facts, fh)
+        self.run_once()
+        self.before = (self.bookings(), self.events())
+        self.assertEqual(sorted(state for _, state in self.before[0]), ["cancelling", "confirmed"])
+        with self.ledger() as led:
+            self.assertTrue(led.thread_held(PRIYA_KEY))
+        (_, t1) = self.sent(PRIYA)[0]
+        tr.add(self.root, "21-priya-cancel.eml",
+               fu.answer("Priya Raman", PRIYA, "20261201.1100.priya.cancel@northwind.example",
+                         "Tue, 01 Dec 2026 11:00:00 -0800", str(t1["Message-ID"]), PRIYA_KEY, "Please cancel our call.",
+                         subject="Re: Quick call"), {"forwarded": "no"})
+
+    def bookings(self):
+        with self.ledger() as led:
+            return [(b["booking_id"], b["state"]) for b in led.bookings_for_thread(PRIYA_KEY)]
+
+    def assert_nothing_removed(self, s):
+        self.assertEqual(self.closing(s, "priya.cancel"), ["hold:thread_held"])
+        self.assertEqual((self.bookings(), self.events()), self.before)
+        lines = [l for l in receipts.read_lines(s.receipts_path) if "priya.cancel" in l["subject"]]
+        self.assertEqual([l for l in lines if l["payload"].get("call") == "calendar_delete"], [])
+        held = lines[-1]
+        self.assertEqual((held["kind"], held["why"]["code"]), ("held", "hold.thread_held"))
+        self.assertNotIn("booking_id", held["payload"])
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+
+    def test_she_removes_neither_and_it_is_more_mail_on_a_held_thread(self):
+        self.assert_nothing_removed(self.run_once())
+
+    def test_killed_before_its_closing_line_the_restart_still_removes_neither(self):
+        self.crash_once(loop._Run, "close", lambda run, e, kind, *a, **k: kind == "held" and "priya.cancel" in e.key)
+        self.assertEqual((self.bookings(), self.events()), self.before)
+        self.assert_nothing_removed(self.run_once())
+
 
 class MoreMailOnAHeldThread(HeldThread):
     def test_it_sends_nothing_keeps_the_booking_and_the_digest_quotes_it(self):
@@ -229,6 +320,27 @@ class MoreMailOnAHeldThread(HeldThread):
         body = templates.render("S2", digest.build(self.day(), AT_5PM)).split("\n")
         self.assertIn("More mail on a held thread: Priya Raman, '%s'" % quote, body)
         self.assertIn("Booked: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 30 min", body)
+
+    def test_lines_that_fold_into_a_card_number_are_not_quoted_and_the_digest_still_goes(self):
+        """Four short lines of digits are no card number to the screen that read the mail. Folded onto
+        the digest's one line they read as one, and the gate would refuse the whole digest (G17) and
+        say nothing. So that quote is left out, here and on the receipt: the sender is still listed
+        and the day's digest goes (review of PR #48, finding 1)."""
+        self.mail("21-priya-digits.eml", "1000.priya.digits", "10:00", DIGITS)
+        self.runs += 1
+        s = loop.run(loop.RunConfig(mode="throwaway", run_name="run-%d" % self.runs, state_dir=self.state,
+                                    sandbox_root=self.root, owner_addr=OWNER, doris_addr=DORIS, model_source="stub",
+                                    clock_mode="advance", retry_wait_s=0, say=self.said.append, digest=True))
+        self.assertEqual(self.closing(s, "priya.digits"), ["hold:thread_held"])
+        lines = receipts.read_lines(s.receipts_path)
+        (held,) = [l for l in lines if l["kind"] == "held" and "priya.digits" in l["subject"]]
+        self.assertEqual(held["payload"]["quote"], "")
+        (gate,) = [l for l in lines if l["kind"] == "checked" and l["payload"].get("action") == "send_digest"]
+        self.assertIs(gate["payload"]["passed"], True)
+        (s2,) = [m for t, m in self.sent(OWNER) if t == "S2"]
+        body = s2.get_body(preferencelist=("plain",)).get_content().splitlines()
+        self.assertIn("More mail on a held thread: Priya Raman", body)
+        self.assertNotIn("4111", "\n".join(body))
 
 
 class TheStarterReply(HeldThread):
@@ -268,6 +380,54 @@ class ADaysDigest(fu.Base):
         self.assertEqual(day["head"], (lines[-1]["seq"], lines[-1]["hash"]))
         self.assertRegex(templates.render("S2", day).split("\n")[-1],
                          r"Receipts verify: yes\. Chain head when this was counted: line %d, [0-9a-f]{64}\.$" % lines[-1]["seq"])
+
+
+class ASenderWhoseNameReadsAsACardNumber(fu.Base):
+    """No screen reads a display name, and the gate refuses any message of hers that carries a card
+    number (G17). So this sender's hold notice never went, and nor did the digest that named them:
+    the owner heard nothing at all. Such a name is no name: the address stands in, and both go."""
+    names = ("02-marcus-request.eml",)
+
+    def run_the_day(self, text=None):
+        path = os.path.join(self.root, "inbox", "02-marcus-request.eml")
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        self.assertIn(b"From: Marcus Lee <marcus@brightlane.example>", raw)
+        raw = raw.replace(b"From: Marcus Lee <marcus@brightlane.example>",
+                          b'From: "4111 1111 1111 1111" <marcus@brightlane.example>')
+        if text is not None:
+            raw = raw[:raw.index(b"\r\n\r\n") + 4] + text
+        with open(path, "wb") as fh:
+            fh.write(raw)
+        self.runs += 1
+        s = loop.run(loop.RunConfig(mode="throwaway", run_name="run-%d" % self.runs, state_dir=self.state,
+                                    sandbox_root=self.root, owner_addr=OWNER, doris_addr=DORIS, model_source="stub",
+                                    clock_mode="advance", retry_wait_s=0, say=self.said.append, digest=True))
+        gates = [(l["payload"]["action"], l["payload"]["passed"]) for l in receipts.read_lines(s.receipts_path)
+                 if l["kind"] == "checked" and l["payload"]["action"] in ("send_hold_notice", "send_digest")]
+        return s, gates
+
+    def owner_body(self, template):
+        (m,) = [m for t, m in self.sent(OWNER) if t == template]
+        return m.get_body(preferencelist=("plain",)).get_content().splitlines()
+
+    def test_the_days_digest_still_goes_and_names_them_by_address(self):
+        s, gates = self.run_the_day()
+        self.assertEqual(self.closing(s, "marcus"), ["offer"])
+        self.assertEqual(gates, [("send_digest", True)])
+        body = self.owner_body("S2")
+        self.assertIn("Offered times to: marcus@brightlane.example", body)
+        self.assertNotIn("4111", "\n".join(body))
+
+    def test_a_hold_for_them_still_sends_its_notice(self):
+        s, gates = self.run_the_day(b"Can you send the invoice for last month? We owe $200.\r\n")
+        self.assertEqual(self.closing(s, "marcus"), ["hold:money"])
+        self.assertEqual(gates, [("send_hold_notice", True), ("send_digest", True)])
+        self.assertEqual((s.held, s.hold_notices, s.errors), (1, 1, 0))
+        notice = self.owner_body("S1")
+        self.assertTrue(notice[0].startswith("Held for you: marcus@brightlane.example (marcus@brightlane.example), "),
+                        notice[0])
+        self.assertNotIn("4111", "\n".join(notice + self.owner_body("S2")))
 
 
 class TheTrapReport(unittest.TestCase):

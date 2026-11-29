@@ -261,6 +261,64 @@ class BuildTest(unittest.TestCase):
             "More mail on a held thread: A, 'Any news? See www[.]deck[.]example or call'",
             "More mail on a held thread: B"])
 
+    def test_a_quote_that_reads_as_a_card_number_on_one_line_is_left_out(self):
+        """Their lines folded onto the digest's one line can read as a card number that no screen saw
+        in the mail itself. The gate would then refuse the whole digest (G17), so the quote is
+        dropped and the sender still listed; a receipt written before this was known is read the
+        same way (review of PR #48, finding 1)."""
+        from doris import holds, sensitive
+        self.assertEqual(holds.held_mail_quote("My digits:\n4111\n1111\n1111\n1111\nThanks"), "")
+        self.assertEqual(holds.held_mail_quote("Any news?\nThanks"), "Any news? Thanks")
+        r = Receipts()
+        r.observed("1", "a@x.example", "A")
+        r.add("held", "1", {"quote": "My digits: 4111 1111 1111 1111 Thanks"}, "hold.thread_held")
+        r.observed("2", "b@x.example", "B")
+        r.add("held", "2", {"quote": "4111\n1111\n1111\n1111", "booking_id": "doris-b"}, "policy.held_cancel")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual(s["held_mail"], [("A", ""), ("B", "")])
+        body = templates.render("S2", s)
+        self.assertIsNone(sensitive.scan_text(body))
+        self.assertEqual(body.split("\n")[1:3], ["More mail on a held thread: A", "More mail on a held thread: B"])
+
+    def test_text_the_gate_would_refuse_never_costs_the_owner_the_digest(self):
+        """The gate refuses any message of hers that carries a card number (G17), and for a digest that
+        is the owner's whole day. A sender's display name that reads as one (no screen reads a display
+        name) gives way to the address; a question whose lines fold into one, or anything else in
+        the slots that the gate's scan would refuse, shows as [redacted]. Everything else stands."""
+        from doris import gate, sensitive
+        card = "4111 1111 1111 1111"
+        r = Receipts()
+        r.observed("1", "a@x.example", card, "t1")
+        self.booking(r, "1", "doris-a")
+        r.add("decided", "1", {"outcome": "book", "booking_id": "doris-a",
+                               "question": "Can you use card\n4111\n1111\n1111\n1111?"}, "policy.pick_plus_question")
+        r.observed("2", "b@x.example", card, "t2")
+        r.add("held", "2", {}, "hold.money")
+        r.observed("3", "4111111111111111@x.example", "", "t3")
+        r.add("decided", "3", {"outcome": "offer"}, "policy.collision_reoffer")
+        r.observed("4", "d@x.example", "Dana Okafor", "t4")
+        r.add("held", "4", {"quote": "Any news?"}, "hold.thread_held")
+        s = digest.build(r.lines, NOW)
+        body = templates.render("S2", s)
+        self.assertIsNone(sensitive.scan_text(body))
+        self.assertEqual([x for x in gate._strings(s) if sensitive.scan_text(x) is not None], [])
+        self.assertEqual(body.split("\n")[:7], [
+            "Handled 2, held 2, human approvals 0. Tue Dec 1",
+            "Held for you:",
+            "b@x.example, money, legal or a complaint, Tue Dec 1, 8:00 AM Pacific",
+            "More mail on a held thread: Dana Okafor, 'Any news?'",
+            "Booked: a@x.example, Thu Dec 3, 9:00 AM Pacific, 30 min",
+            "Also asked: a@x.example, '[redacted]'",
+            "Offered times to: [redacted]"])
+
+    def test_the_last_net_redacts_any_text_in_the_slots_and_keeps_their_shape(self):
+        card = "4111 1111 1111 1111"
+        when = utc(2026, 12, 3, 17, 0)
+        self.assertEqual(digest._sendable({"a": [card, ("Ann", card)], "b": ({"name": card, "start": when},),
+                                           "n": 3, "ok": "Ann Lee", "none": None, "flag": True}),
+                         {"a": ["[redacted]", ("Ann", "[redacted]")], "b": ({"name": "[redacted]", "start": when},),
+                          "n": 3, "ok": "Ann Lee", "none": None, "flag": True})
+
     def booking(self, r, key, bid, start="2026-12-03T17:00:00Z", end="2026-12-03T17:30:00Z"):
         """Her write for message key, read back: the receipt lines a booking leaves."""
         seq = r.add("called", key, {"call": "calendar_create", "target": bid, "attempt": 1})
@@ -306,6 +364,19 @@ class BuildTest(unittest.TestCase):
         body = templates.render("S2", s).split("\n")
         self.assertEqual(body[1:3], ["Booked: Marcus Lee, Thu Dec 3, 9:00 AM Pacific, 30 min",
                                      "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min"])
+
+    def test_a_clash_whose_removal_is_repeated_after_a_kill_is_still_no_meeting(self):
+        """Her write met a clash and came off for the same message; a kill came before her ledger said
+        so, and the restart asks the calendar to remove it once more. It was never a meeting, so it
+        is neither Booked nor Cancelled (review of PR #48, finding 4)."""
+        r = Receipts()
+        r.observed("4", "sam@ridgeway.example", "Sam Rivera", "t-sam")
+        self.booking(r, "4", "doris-sam", "2026-12-07T18:00:00Z", "2026-12-07T18:30:00Z")
+        self.removal(r, "4", "doris-sam")
+        self.removal(r, "4", "doris-sam")                         # the restart: the same delete again
+        r.add("decided", "4", {"outcome": "offer"}, "policy.collision_reoffer")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual((s["booked"], s["cancelled"]), ([], []))
 
     def test_a_meeting_booked_on_an_earlier_day_and_cancelled_today_is_named_with_its_time(self):
         """The booking's own lines are in an earlier digest. Its time today comes from her check of

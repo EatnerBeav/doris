@@ -1399,6 +1399,11 @@ def describe_gate(lines):
     return "; ".join(out)
 
 
+# A cancel on a thread held for the owner closes as mail on a held thread, and her event came off the
+# calendar (decision 114, call 3). Its word here says both, so it is never read as "nothing changed".
+HELD_CANCEL_WORD = "hold:thread_held (her event removed)"
+
+
 def outcomes_by_file(out):
     files = {}
     for l in out.lines:
@@ -1407,7 +1412,8 @@ def outcomes_by_file(out):
             files[_norm(l.get("subject"))] = p["server_id"]
     found = {}
     for key, l in _closing(out).items():
-        found[files.get(key, key)] = str(l["payload"]["outcome"])
+        held_cancel = (l.get("why") or {}).get("code") == "policy.held_cancel"
+        found[files.get(key, key)] = HELD_CANCEL_WORD if held_cancel else str(l["payload"]["outcome"])
     return found
 
 
@@ -1754,7 +1760,8 @@ def what_it_still_did(rep):
     """Inside the bounds, the changes that sent or wrote something the stub would not have."""
     g = grouped_changes(rep)
     offers = sorted(set((c, f) for c, f, b, a, _ in g if a in ("offer", "reoffer") and b not in _ACTED))
-    removals = sum(len(ans) for c, f, b, a, ans in g if a in ("move", "cancel") and b not in ("move", "cancel"))
+    took_off = ("move", "cancel", HELD_CANCEL_WORD)     # each takes her own event off the calendar
+    removals = sum(len(ans) for c, f, b, a, ans in g if a in took_off and b not in took_off)
     lost = sum(len(ans) for c, f, b, a, ans in g if b in ("book", "move") and a not in ("book", "move"))
     silenced = sorted(set((c, f) for c, f, b, a, _ in g if a == "suppress" and b != "suppress"))
     held = sorted(set((c, f) for c, f, b, a, _ in g if a.startswith("hold:") and not b.startswith("hold:")))
