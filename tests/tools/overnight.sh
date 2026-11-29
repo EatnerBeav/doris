@@ -154,9 +154,15 @@ mapfile -t PATHS < <(sed -n 's/^KEEP //p' "$NIGHT/keep.out")
 [ "${#PATHS[@]}" -gt 0 ] || { say "nothing to commit"; exit 1; }
 git checkout -q -b "$BRANCH" || { say "branch $BRANCH could not be made; traces stay uncommitted"; exit 1; }
 git add -- "${PATHS[@]}"
+# A checkout with no git identity of its own refuses every commit (the night of Nov 28 ended that
+# way, and its traces were committed by hand): the commit then carries the identity our other trace
+# commits use. Git's own words, and the secret scan's, go to the night's log.
+git config user.name >/dev/null || export GIT_AUTHOR_NAME=EatnerBeav GIT_COMMITTER_NAME=EatnerBeav
+git config user.email >/dev/null || export GIT_AUTHOR_EMAIL=45749433+EatnerBeav@users.noreply.github.com \
+  GIT_COMMITTER_EMAIL=45749433+EatnerBeav@users.noreply.github.com
 git commit -q -m "Overnight run $STAMP: $(grep '^OVERNIGHT' "$NIGHT/keep.out" | cut -d' ' -f3- | cut -c1-150)" \
-  -m "Traces kept by tests/tools/keep_overnight.py from the night on our server, pass or fail." \
-  || { say "commit refused (the secret scan?); traces stay uncommitted on $BRANCH"; exit 1; }
+  -m "Traces kept by tests/tools/keep_overnight.py from the night on our server, pass or fail." >>"$LOG" 2>&1 \
+  || { say "commit refused (git's reason is the line above); traces stay staged on $BRANCH"; exit 1; }
 PUSHED=0
 for wait_s in 0 2 4 8 16; do
   sleep "$wait_s"
