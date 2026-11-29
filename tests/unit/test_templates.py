@@ -390,9 +390,9 @@ class HoldReasonsTest(Base):
         hold_codes = {c for c in why.CODES if c.startswith("hold.")}
         self.assertEqual(set(templates.HOLD_REASONS) | templates.NO_NOTICE, hold_codes)
 
-    def test_the_twenty_one_approved_phrases(self):
+    def test_the_twenty_two_approved_phrases(self):
         approved = templates.HOLD_REASONS
-        self.assertEqual(len(set(approved.values())), 21)
+        self.assertEqual(len(set(approved.values())), 22)
         self.assertEqual(approved["hold.no_model"], "the model wasn't available, so I didn't read it")
         self.assertEqual(approved["hold.owner_mail"], "mail from your own address; I don't take instructions by email")
         self.assertEqual(approved["hold.unknown_result"], "the calendar didn't answer twice")
@@ -413,6 +413,17 @@ class HoldReasonsTest(Base):
         }
         for code, phrase in expect.items():
             self.assertEqual(templates.reason_phrase(code), phrase)
+
+    def test_the_phrase_approved_nov_29_names_her_event(self):
+        # decision 153: her write went to the calendar and she could not show her event off it again
+        self.assertEqual(templates.reason_phrase("hold.event_unconfirmed"),
+                         "the calendar stopped answering after I booked; my event may still be on your calendar")
+        body = templates.render("S1", s1_slots(reason="hold.event_unconfirmed", draft_slots=[]))
+        self.assertEqual(body.splitlines()[0],
+                         "Held for you: Elena Voss (elena@harborline.example), the calendar stopped answering "
+                         "after I booked; my event may still be on your calendar.")
+        self.assertIn("Nothing has been sent to them", body)
+        self.assertTrue(body.endswith("----\nHi Elena, Shane here. [Your answer.]"), body)   # no times, no reason named
 
     def test_an_unexpected_error_reuses_an_approved_phrase(self):
         # decision 69: no new wording to approve; the "wasn't sure" phrase stands in

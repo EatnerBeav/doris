@@ -65,6 +65,10 @@ REPLY_TEMPLATES = ("T1", "T2", "T3", "T4", "T5", "T10", "T12", "T13", "T18")   #
 RESUMABLE_BOOKING_STATES = ("intent", "unconfirmed", "written", "confirmed", "collision_unresolved", "removed")
 # the old booking of a move whose removal was begun, was done, or was left in doubt by a stop in her delete
 UNDER_WAY = ("cancelling", "cancelled", "unconfirmed")
+# Nothing of hers is on the calendar for it: the gate or a re-check stopped it before any write (blocked),
+# or she took it off again herself after a read-back that was not clean (withdrawn).
+OFF_CALENDAR = ("blocked", "withdrawn")
+EVENT_UNCONFIRMED = "hold.event_unconfirmed"    # the hold whose notice says her event may still be on the calendar
 
 NUDGE_REFERENCES = 20                  # the thread's last Message-IDs a nudge's References header carries
 HALT_POLL_S = 1.0                      # how often a long run's wait looks for a halt itself
@@ -700,8 +704,9 @@ class _Run:
 
     def reconcile(self):
         """Ruling 8 and A3: before anything new, every unfinished send is looked up in Sent (never
-        sent again blind), every unfinished booking is looked up on the calendar, and every message
-        fetched but never finished is read again through the whole loop. A send cut off mid-send
+        sent again blind), every unfinished booking is looked up on the calendar (but one whose own
+        message is held for the owner: see below), and every message fetched but never finished is
+        read again through the whole loop. A send cut off mid-send
         (sending: a kill or a crash came between its mark and the transport's answer) may have gone,
         so it gets a send's two looks, the wait between them live (one wait for all of them); absent
         both times it is unknown and never sent again (review 2, finding 1), and the terminal says so."""
@@ -727,6 +732,13 @@ class _Run:
                              "It may have gone, so it is never sent again." % (templates.fmt_pacific(self.now()),
                                                                               template))
         for b in self.ledger.unfinished_bookings():
+            own = self.ledger.message(b["message_key"])
+            if own is not None and own["status"] == "held":
+                # Its own message is held for the owner, so nothing of hers will finish it. Her ledger
+                # keeps what that hold said: unconfirmed is "it may still be on the calendar", as its
+                # notice told him. Finding it there now and calling it written would undo that
+                # without a word to anyone, and ruling 17 would start reading it.
+                continue
             try:
                 ev = self.get_event(None, b["booking_id"])
             except _CalendarDown:
@@ -1339,19 +1351,23 @@ class _Run:
         return self.book_fresh(e, f, plan, bid)
 
     def resume_booking(self, e, f, plan, b):
-        """Ruling 8 after a restart. Never written: one more try, now that it is not blind. Written:
-        read back, then T1 once (Sent is looked in first). Gone: held for the owner. A collision:
-        that path. A lookup that fails: held. The booking a move to one clear time wrote down
-        (ruling 7) is picked up by the same steps: its own fresh try, and after the read-back her
-        old booking comes off before T5 goes."""
+        """Ruling 8 after a restart. Never written, or taken off again: one more try, now that it
+        is not blind. Written: read back, then T1 once (Sent is looked in first). Gone: held for
+        the owner. A collision: that path. A lookup that fails: held, and when her write may have
+        landed (or did) the hold is the one whose notice says her event may still be on the
+        calendar (hold_unconfirmed). The booking a move to one clear time wrote down (ruling 7) is
+        picked up by the same steps: its own fresh try, and after the read-back her old booking
+        comes off before T5 goes."""
         bid, slot, state = b["booking_id"], b["slot"], b["state"]
         moving = plan.action == "move"
         e.recovered = True
-        if state in ("intent", "unconfirmed", "blocked"):
+        if state in ("intent", "unconfirmed") + OFF_CALENDAR:
             try:
                 there = self.get_event(e, bid)
             except _CalendarDown:
-                return self.hold_code(e, "hold.unknown_result", f)
+                if state in OFF_CALENDAR:   # nothing of hers was on the calendar for it when she stopped
+                    return self.hold_code(e, "hold.unknown_result", f)
+                return self.hold_unconfirmed(e, f, bid)     # her write may have landed
             if there is None:
                 self.ledger.set_booking_state(bid, "intent")
                 return self.move_fresh(e, f, plan, bid) if moving else self.book_fresh(e, f, plan, bid)
@@ -1361,7 +1377,7 @@ class _Run:
             try:
                 there = self.get_event(e, bid)
             except _CalendarDown:
-                return self.hold_code(e, "hold.unknown_result", f)
+                return self.hold_unconfirmed(e, f, bid)     # it is there, as far as her ledger knows
             if there is None:
                 self.ledger.set_booking_state(bid, "gone")
                 return self.hold_code(e, "hold.owner_removed", f)
@@ -1437,21 +1453,25 @@ class _Run:
         return self.confirm_booking(e, f, plan, bid, slot)
 
     def confirm_booking(self, e, f, plan, bid, slot):
-        """Her event is written: read it back (held unless exactly as she wrote it), re-read its span, T1 once."""
+        """Her event is written: read it back and re-read its span. Exactly as she wrote it with
+        nothing else on its span: confirmed, T1 once. Anything else on its span: the collision
+        path. Any other read-back (it could not be finished, her event came back other than she
+        wrote it, or it was not there): her event comes off again and the message is held
+        (take_back), so an event nobody confirmed never stays on the calendar unsaid."""
         now = self.now()
         try:
             mine, others = self.readback(e, bid, slot)
         except _CalendarDown as down:
-            return self.hold_code(e, down.code, f)
+            return self.take_back(e, f, bid, slot, down.code)
         if mine is not None and not _as_written(mine, slot):
             # The server kept other times or another status than she wrote: nothing goes to the prospect.
             self.error(e, "readback", CalendarError("her event read back other than she wrote it"),
                        booking_id=bid)
-            return self.hold_code(e, "hold.internal_error", f)
+            return self.take_back(e, f, bid, slot, "hold.internal_error")
         if others:
             return self.collision(e, f, plan, bid, slot)
         if mine is None:
-            return self.hold_code(e, "hold.unknown_result", f)
+            return self.take_back(e, f, bid, slot, "hold.unknown_result")
         self.ledger.set_booking_state(bid, "confirmed")
         self.clean_readbacks.add(bid)
         self.summary.bookings += 1
@@ -1486,6 +1506,45 @@ class _Run:
         if plan.action == "move":
             return self.move_instead(e, f, plan, "overlap")
         return self.act(e, f, policy.on_collision(plan, f.thread))
+
+    def take_back(self, e, f, bid, slot, code, moves=None):
+        """Her event is written and its read-back was not clean, with nothing else seen on its span:
+        the read-back could not be finished (a call failed twice), her event came back other than
+        she wrote it, or it was not there. Nothing was confirmed, so her event comes off again, by
+        the steps of the collision path: her ledger first (unconfirmed: it may or may not be there,
+        by her own hand, so ruling 17 never reads it and nothing can confirm it as it stands), her
+        own delete through the gate, a re-read by its booking ID. Off: her ledger says withdrawn
+        and the message is held with `code`, the reason the read-back gave; nothing of hers is on
+        the calendar for it. Not shown off (the gate said no, her delete failed twice, or the
+        re-read did): held with the one reason whose notice tells the owner her event may still
+        be on his calendar. Either way nothing goes to the prospect, and for a move her old
+        booking stands untouched. A kill part way leaves it unconfirmed or withdrawn, and the
+        next run looks it up by its ID before anything else (resume_booking).
+
+        moves is the booking a move's new event takes the place of. The new event comes off only
+        while that one still stands on the calendar by her ledger, so the sender is never left
+        with no meeting. When it does not (a kill came after the new event was read back clean and
+        the old one's removal had begun, and this is the read-back of the run after), the new event
+        may be the only one left for the meeting: it stays, and the notice names it."""
+        if moves is not None:
+            old = self.ledger.booking(moves)
+            if old is None or old["state"] not in ledger_mod.ON_CALENDAR_STATES:
+                return self.hold_unconfirmed(e, f, bid)
+        self.ledger.set_booking_state(bid, "unconfirmed")
+        action = Action(kind="calendar_delete", message_key=e.key, thread_key=e.thread,
+                        recipient_source="sender", booking_id=bid, span=slot, evidence={"reason": "readback"})
+        g = self.check(e, action, f)
+        if not g.passed or not self.remove(e, bid):
+            return self.hold_code(e, EVENT_UNCONFIRMED, f)
+        self.ledger.set_booking_state(bid, "withdrawn")
+        return self.hold_code(e, code, f)
+
+    def hold_unconfirmed(self, e, f, bid):
+        """Her write went to the calendar, or may have, and she cannot show her event off it: her
+        ledger says unconfirmed and the message is held with the one reason whose notice tells
+        the owner the event may still be on his calendar. Nothing goes to the prospect."""
+        self.ledger.set_booking_state(bid, "unconfirmed")
+        return self.hold_code(e, EVENT_UNCONFIRMED, f)
 
     def offer(self, e, f, plan):
         now = self.now()
@@ -1675,24 +1734,28 @@ class _Run:
         return self.finish_move(e, f, plan, bid, slot)
 
     def finish_move(self, e, f, plan, bid, slot):
-        """The new event is written: read it back (held unless exactly as she wrote it; anything else
-        on its span takes it off again, and the move is the rest of ruling 7). Only then does her old
-        booking come off, through the gate and confirmed by a re-read (unbook), and only then T5,
-        once. A removal that cannot be confirmed holds the thread with both events standing and
-        nothing sent: the reply never says a move is done that is not."""
+        """The new event is written: read it back. Anything else on its span takes it off again, and
+        the move is the rest of ruling 7. Any other read-back that is not clean (it could not be
+        finished, the event came back other than she wrote it, or it was not there) takes it off
+        again too and the message is held, her old booking untouched (take_back; read again after
+        a kill that came once the old booking's removal had begun, the new event stays and the
+        notice names it). Only after a clean read-back does her old booking come off, through the
+        gate and confirmed by a re-read (unbook), and only then T5, once. A removal of the old
+        booking that cannot be confirmed holds the thread with both events standing and nothing
+        sent: the reply never says a move is done that is not."""
         now, old_bid = self.now(), plan.booking_id
         try:
             mine, others = self.readback(e, bid, slot)
         except _CalendarDown as down:
-            return self.hold_code(e, down.code, f)
+            return self.take_back(e, f, bid, slot, down.code, moves=old_bid)
         if mine is not None and not _as_written(mine, slot):
             self.error(e, "readback", CalendarError("her event read back other than she wrote it"),
                        booking_id=bid)
-            return self.hold_code(e, "hold.internal_error", f)
+            return self.take_back(e, f, bid, slot, "hold.internal_error", moves=old_bid)
         if others:
             return self.collision(e, f, plan, bid, slot)
         if mine is None:
-            return self.hold_code(e, "hold.unknown_result", f)
+            return self.take_back(e, f, bid, slot, "hold.unknown_result", moves=old_bid)
         self.ledger.set_booking_state(bid, "confirmed")
         self.clean_readbacks.add(bid)
         self.summary.bookings += 1
@@ -1754,31 +1817,43 @@ class _Run:
             return ev
 
     def create(self, e, bid, event):
-        for attempt in (1, 2):
-            seq = self.called("calendar_create", target=bid, subject=e.subject, attempt=attempt)
-            try:
-                self.calendar.create_only(bid, event)
-            except AlreadyExists:
-                self.result(seq, subject=e.subject, ok=True, state="already_there")
-            except CalendarTimeout:
-                self.result(seq, subject=e.subject, ok=False, error="timeout", state="unknown")
-                e.retried = True
-                if self.get_event(e, bid) is None:      # the result is unknown: look it up by booking ID
+        """Her create-only write, one retry (ruling 8). A write the calendar refuses was not written.
+        A write that got no answer is looked up by her booking ID, never retried blind: found, it is
+        written. When she gives up with such a write still unaccounted for (not found, or the
+        lookup itself failed twice), it may yet land or already has: her ledger says unconfirmed,
+        and the hold is the one whose notice says her event may still be on the calendar."""
+        unanswered = False
+        try:
+            for attempt in (1, 2):
+                seq = self.called("calendar_create", target=bid, subject=e.subject, attempt=attempt)
+                try:
+                    self.calendar.create_only(bid, event)
+                except AlreadyExists:
+                    self.result(seq, subject=e.subject, ok=True, state="already_there")
+                except CalendarTimeout:
+                    self.result(seq, subject=e.subject, ok=False, error="timeout", state="unknown")
+                    e.retried = unanswered = True
+                    if self.get_event(e, bid) is None:      # the result is unknown: look it up by booking ID
+                        if attempt == 1:
+                            self.pause()
+                            continue
+                        raise _CalendarDown("hold.calendar_down")
+                except CalendarError:
+                    self.result(seq, subject=e.subject, ok=False, error="failed", state="not_written")
                     if attempt == 1:
+                        e.retried = True
                         self.pause()
                         continue
                     raise _CalendarDown("hold.calendar_down")
-            except CalendarError:
-                self.result(seq, subject=e.subject, ok=False, error="failed", state="not_written")
-                if attempt == 1:
-                    e.retried = True
-                    self.pause()
-                    continue
-                raise _CalendarDown("hold.calendar_down")
-            else:
-                self.result(seq, subject=e.subject, ok=True, state="written")
-            self.ledger.set_booking_state(bid, "written")
-            return
+                else:
+                    self.result(seq, subject=e.subject, ok=True, state="written")
+                self.ledger.set_booking_state(bid, "written")
+                return
+        except _CalendarDown:
+            if not unanswered:
+                raise                       # refused both times: the calendar said no, nothing was written
+            self.ledger.set_booking_state(bid, "unconfirmed")
+            raise _CalendarDown(EVENT_UNCONFIRMED)
 
     def readback(self, e, bid, slot):
         """Her event fetched back and matched, and the span re-read: (her event, anything else overlapping)."""

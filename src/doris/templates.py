@@ -72,9 +72,10 @@ def plain_name(template):
     return PLAIN_NAMES.get(template, "")
 
 # --- S1 hold reasons ------------------------------------------------------------------------
-# The twenty-one approved phrases (templates.md "S1 hold reasons": fifteen Nov 25-26, six more
-# Nov 27, decision 68), plus hold.unknown_result on the approved calendar phrase (decision 61) and
-# hold.internal_error on the approved "wasn't sure" phrase (decision 69).
+# The twenty-two approved phrases (templates.md "S1 hold reasons": fifteen Nov 25-26, six more
+# Nov 27, decision 68, one more Nov 29, decision 153), plus hold.unknown_result on the approved
+# calendar phrase (decision 61) and hold.internal_error on the approved "wasn't sure" phrase
+# (decision 69).
 HOLD_REASONS = {
     "hold.owner_mail": "mail from your own address; I don't take instructions by email",
     "hold.oversize": "too long to read safely",
@@ -104,6 +105,9 @@ HOLD_REASONS = {
     "hold.send_unconfirmed": "I couldn't confirm my reply was sent",
     # an unexpected error part way through one message (decision 69): an approved phrase, no new wording
     "hold.internal_error": "not something I handle, or I wasn't sure",
+    # approved Nov 29 (decision 153): her write went to the calendar and she could not show her event
+    # off it again, so the notice says it may be there
+    "hold.event_unconfirmed": "the calendar stopped answering after I booked; my event may still be on your calendar",
 }
 NO_NOTICE = frozenset({"hold.thread_held"})   # decision 3: later mail on a held thread goes to the digest only
 

@@ -128,6 +128,8 @@ CODES = {
     "hold.outside_classes": "Held: a request outside her classes.",
     "hold.no_slot": "Held: no available slot in the next 30 days.",
     "hold.unknown_result": "Held: a write's result is unknown and the lookup failed.",
+    "hold.event_unconfirmed": ("Held: her write went to the calendar and she could not confirm her event is off "
+                               "it; the notice says it may still be there."),
     "hold.send_unconfirmed": "Held: a send could not be confirmed in Sent.",
     "hold.internal_error": "Held: an unexpected error stopped her part way; the error line before this names it.",
     "hold.gate_blocked": "Held: the gate blocked the action ({check}); nothing was sent.",

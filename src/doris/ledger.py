@@ -49,7 +49,16 @@ SEND_STATES = ("pending", "sending", "unknown", "handed_over", "confirmed")
 SENT_STATES = ("handed_over", "confirmed")                          # the server took it
 NEVER_AGAIN_STATES = ("sending", "unknown", "handed_over", "confirmed")   # it went, or may have
 BOOKING_STATES = ("intent", "written", "confirmed", "cancelling", "cancelled", "gone", "collision_unresolved",
-                  "removed", "unconfirmed", "blocked")   # blocked: the gate stopped it, never written
+                  "removed", "unconfirmed", "blocked",   # blocked: the gate stopped it, never written
+                  "withdrawn")
+# unconfirmed: her event may or may not be on the calendar, and she cannot say which. A kill cut off
+# her create or her delete (the supervisor marks it), or her write went to the calendar and what
+# followed could not show the event off it again (loop.take_back, loop.create). It is looked up by
+# its booking ID when its message is read again, never confirmed as it stands and never read by
+# ruling 17; when its message is held, the notice tells the owner it may still be on his calendar.
+# withdrawn: her event was written, its read-back was not clean, and she took it off again herself
+# (a re-read showed it gone). Nothing of hers stands for it and it is not live. It is not "removed",
+# which is her event taken off after a clash and is followed by other times.
 # cancelling: her own cancel or move is taking the event off the calendar because the sender asked. It
 # is written down before her delete goes (A3), and it becomes cancelled once a re-read shows the event
 # gone. Until then her event may or may not be there, by her own hand, so ruling 17 never reads it: only

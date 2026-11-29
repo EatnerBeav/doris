@@ -8,6 +8,7 @@ prospect, the calendar, her ledger and her receipts end up with, and the same ag
 each step of the move (ruling 8: nothing twice, never booked again blind).
 """
 
+import contextlib
 import datetime
 import json
 import os
@@ -19,6 +20,7 @@ from doris import compose
 from doris import ledger as ledger_mod
 from doris import loop, receipts
 from doris.adapters import sandbox as sandbox_mod
+from doris.shapes import CalendarError
 from tests.unit.test_restart import DORIS, OWNER, Crash, Restart, add, edit, owner_busy
 
 UTC = datetime.timezone.utc
@@ -30,6 +32,8 @@ ASKED = b"Could we move to Thursday December 3 at 4:00 PM Central instead?"
 OLD, NEW = "20261202T190000Z", "20261203T220000Z"       # Wed 11:00 AM Pacific, then Thu 2:00 PM Pacific
 FRI = "20261204T190000Z"
 STAMP = "%Y%m%dT%H%M%SZ"
+# the one notice phrase that names her event (decision 153)
+MAY_BE_THERE = "the calendar stopped answering after I booked; my event may still be on your calendar"
 
 
 def set_facts(root, name, **facts):
@@ -60,6 +64,37 @@ def from_priya(mid, date, answers, text):
             "Content-Type: text/plain; charset=\"utf-8\"\r\n"
             "Content-Transfer-Encoding: 7bit\r\n\r\n"
             "%s\r\n" % ("Date: %s\r\n" % date if date else "", mid, answers, ROOT_KEY, answers, text)).encode("ascii")
+
+
+@contextlib.contextmanager
+def the_new_events_read_back_cannot_be_finished():
+    """The first time her event at the new time is written, the calendar's next two reads are
+    refused: the span re-read of its read-back fails, then its one retry. Everything else answers,
+    a later write of it and its read-back included."""
+    real_create, real_query = sandbox_mod.SandboxCalendar.create_only, sandbox_mod.SandboxCalendar.query
+    written, refused = [], []
+
+    def create_only(cal, booking_id, ics):
+        real_create(cal, booking_id, ics)
+        if b"DTSTART:" + NEW.encode("ascii") in ics and not written:
+            written.append(booking_id)
+            refused.extend((1, 2))
+
+    def query(cal, *args):
+        if refused:
+            refused.pop()
+            raise CalendarError("503 from the calendar server")
+        return real_query(cal, *args)
+
+    with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", create_only), \
+            mock.patch.object(sandbox_mod.SandboxCalendar, "query", query):
+        yield
+
+
+def her_delete_is_refused():
+    def delete(cal, booking_id):
+        raise CalendarError("503 from the calendar server")
+    return mock.patch.object(sandbox_mod.SandboxCalendar, "delete", delete)
 
 
 class Move(Restart):
@@ -307,9 +342,25 @@ class TheRestOfRulingSeven(Move):
 
 
 class TheNewEventReadBack(Move):
-    """Ruling 4: after the write her event is read back, and only one exactly as she wrote it counts."""
+    """Ruling 4: after the write her event is read back, and only one exactly as she wrote it counts.
+    Any other read-back with nothing else on its span takes the new event off again (through the
+    gate, confirmed by a re-read) and holds, and the meeting Priya knows about stands untouched. A
+    new event she cannot show off the calendar is named in the notice (decision 153)."""
 
-    def test_a_new_event_that_reads_back_other_than_she_wrote_it_is_held_and_hers_stands(self):
+    def notices(self):
+        """The first line of each hold notice to the owner."""
+        return [m.get_body(("plain",)).get_content().splitlines()[0] for t, m in self.sent(OWNER) if t == "S1"]
+
+    def assert_taken_off_and_hers_stands(self, s, hold):
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])                  # no T5: nothing says it moved
+        self.assertEqual(self.closing(s, "priya.move"), [hold])
+        self.assertEqual(len(self.notices()), 1)
+        self.assertEqual(self.on_calendar(), [OLD])                           # the meeting Priya knows stands
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "withdrawn")])
+        self.assertEqual(self.writes(s), [("calendar_create", NEW), ("calendar_delete", NEW)])
+        self.assertTrue(s.verify_ok)
+
+    def test_a_new_event_that_reads_back_other_than_she_wrote_it_comes_off_again_and_hers_stands(self):
         real = sandbox_mod.SandboxCalendar.create_only
 
         def written_then_changed(cal, booking_id, ics):
@@ -322,12 +373,7 @@ class TheNewEventReadBack(Move):
 
         with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", written_then_changed):
             s = self.run_once()
-        self.assertEqual(self.templates_sent(PRIYA), ["T1"])                  # no T5: nothing says it moved
-        self.assertEqual(self.closing(s, "priya.move"), ["hold:internal_error"])
-        self.assertEqual([t for t in self.templates_sent(OWNER) if t == "S1"], ["S1"])
-        self.assertEqual(self.on_calendar(), [OLD, NEW])                      # the meeting Priya knows stands
-        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "written")])
-        self.assertEqual(self.writes(s), [("calendar_create", NEW)])
+        self.assert_taken_off_and_hers_stands(s, "hold:internal_error")
         errors = [l["payload"] for l in receipts.read_lines(s.receipts_path) if l["kind"] == "error"]
         self.assertEqual([(x["step"], x["booking_id"]) for x in errors], [("readback", self.booking_id(NEW))])
 
@@ -341,11 +387,36 @@ class TheNewEventReadBack(Move):
 
         with mock.patch.object(sandbox_mod.SandboxCalendar, "create_only", written_then_gone):
             s = self.run_once()
+        # her own delete and a re-read all the same: "not there" once is not yet "off the calendar"
+        self.assert_taken_off_and_hers_stands(s, "hold:unknown_result")
+
+    def test_a_read_back_that_cannot_be_finished_takes_the_new_event_off_again_and_hers_stands(self):
+        with the_new_events_read_back_cannot_be_finished():
+            s = self.run_once()
+        self.assert_taken_off_and_hers_stands(s, "hold:calendar_down")
+        self.assertTrue(self.notices()[0].endswith(", the calendar didn't answer twice."), self.notices())
+        s2 = self.run_once()                                                   # a later run leaves it held
+        self.assertEqual(self.closing(s2, "priya.move"), [])
+        self.assertEqual(self.writes(s2), [])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "withdrawn")])
+
+    def test_a_new_event_she_cannot_take_off_again_is_named_in_the_notice_and_hers_stands(self):
+        with the_new_events_read_back_cannot_be_finished(), her_delete_is_refused():
+            s = self.run_once()
         self.assertEqual(self.templates_sent(PRIYA), ["T1"])
-        self.assertEqual(self.closing(s, "priya.move"), ["hold:unknown_result"])
-        self.assertEqual(self.on_calendar(), [OLD])
-        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "written")])
-        self.assertEqual(self.writes(s), [("calendar_create", NEW)])
+        self.assertEqual(self.closing(s, "priya.move"), ["hold:event_unconfirmed"])
+        self.assertEqual(len(self.notices()), 1)
+        self.assertTrue(self.notices()[0].endswith(", %s." % MAY_BE_THERE), self.notices())
+        self.assertEqual(self.on_calendar(), [OLD, NEW])                      # both stand; he is told of hers
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "unconfirmed")])
+        self.assertEqual(self.writes(s), [("calendar_create", NEW), ("calendar_delete", NEW),
+                                          ("calendar_delete", NEW)])           # her delete, and its one retry
+        self.assertTrue(s.verify_ok)
+        s2 = self.run_once()                                                   # the calendar answers again
+        self.assertEqual(self.closing(s2, "priya.move"), [])
+        self.assertEqual(self.writes(s2), [])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "unconfirmed")])   # never called written
+        self.assertEqual(len(self.notices()), 1)
 
 
 class HerDeleteRefused(Move):
@@ -406,6 +477,39 @@ class KilledPartWay(Move):
         self.assert_moved_once(s2)
         self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])
 
+    def test_killed_while_taking_the_new_event_off_again_the_next_run_finishes_the_move(self):
+        # decision 153: the read-back could not be finished, so her new event was coming off. Her
+        # ledger said unconfirmed before her delete (A3); the kill came before it landed
+        with the_new_events_read_back_cannot_be_finished():
+            s2 = self.crash_then_run(sandbox_mod.SandboxCalendar, "delete", lambda cal, booking_id: True)
+        self.assert_moved_once(s2)                                   # found by its ID, read back clean
+        self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])
+
+    def test_killed_after_the_new_event_came_off_before_the_hold_was_written_down_the_move_is_made_afresh(self):
+        with the_new_events_read_back_cannot_be_finished():
+            s2 = self.crash_then_run(ledger_mod.Ledger, "record_hold", lambda *a, **k: True)
+        self.assert_moved_once(s2)                                   # looked up first: not there, one fresh try
+        self.assertEqual(self.writes(s2), [("calendar_create", NEW), ("calendar_delete", OLD)])
+
+    def test_killed_after_the_new_write_with_the_calendar_down_at_the_restart_the_notice_names_her_event(self):
+        down = mock.patch.object(sandbox_mod.SandboxCalendar, "get",
+                                 mock.Mock(side_effect=CalendarError("503 from the calendar server")))
+
+        def the_calendar_goes_down():
+            down.start()
+            self.addCleanup(down.stop)
+
+        s2 = self.crash_then_run(loop._Run, "readback",
+                                 lambda run, e, bid, slot: slot.start_utc.strftime(STAMP) == NEW,
+                                 between=the_calendar_goes_down)
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.closing(s2, "priya.move"), ["hold:event_unconfirmed"])
+        (first,) = [m.get_body(("plain",)).get_content().splitlines()[0] for t, m in self.sent(OWNER) if t == "S1"]
+        self.assertTrue(first.endswith(", %s." % MAY_BE_THERE), first)
+        self.assertEqual(self.on_calendar(), [OLD, NEW])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "unconfirmed")])
+        self.assert_nothing_written_again(s2)
+
     def test_killed_after_the_new_time_was_confirmed_before_hers_came_off(self):
         s2 = self.crash_then_run(loop._Run, "unbook", lambda run, e, f, bid, slot: True)
         self.assert_moved_once(s2)
@@ -416,6 +520,42 @@ class KilledPartWay(Move):
                                  lambda db, booking_id, state: state == "cancelled")
         self.assert_moved_once(s2)
         self.assertEqual(self.writes(s2), [("calendar_delete", OLD)])   # a no-op on an event already off
+
+    def the_calendars_read_goes_down(self):
+        """between() for crash_then_run: while she is down the calendar stops answering a read of a span,
+        so the read-back of the run after cannot be finished."""
+        down = mock.patch.object(sandbox_mod.SandboxCalendar, "query",
+                                 mock.Mock(side_effect=CalendarError("503 from the calendar server")))
+
+        def between():
+            down.start()
+            self.addCleanup(down.stop)
+        return between
+
+    def test_killed_with_hers_untouched_a_read_back_that_fails_at_the_restart_takes_the_new_event_off(self):
+        # decision 153: the old booking still stands by her ledger, so the new event comes off again
+        # and Priya keeps the meeting she knows about
+        s2 = self.crash_then_run(loop._Run, "unbook", lambda run, e, f, bid, slot: True,
+                                 between=self.the_calendars_read_goes_down())
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.closing(s2, "priya.move"), ["hold:calendar_down"])
+        self.assertEqual(self.on_calendar(), [OLD])
+        self.assertEqual(self.bookings(), [(OLD, "confirmed"), (NEW, "withdrawn")])
+        self.assertEqual(self.writes(s2), [("calendar_delete", NEW)])
+
+    def test_killed_once_hers_was_coming_off_a_read_back_that_fails_at_the_restart_leaves_the_new_event(self):
+        # her delete of the old booking had landed (her ledger: cancelling), so the new event is the
+        # only one left for the meeting: it is never taken off, and the notice to the owner names it
+        s2 = self.crash_then_run(ledger_mod.Ledger, "set_booking_state",
+                                 lambda db, booking_id, state: state == "cancelled",
+                                 between=self.the_calendars_read_goes_down())
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])                  # no T5: nothing says it moved
+        self.assertEqual(self.closing(s2, "priya.move"), ["hold:event_unconfirmed"])
+        (first,) = [m.get_body(("plain",)).get_content().splitlines()[0] for t, m in self.sent(OWNER) if t == "S1"]
+        self.assertTrue(first.endswith(", %s." % MAY_BE_THERE), first)
+        self.assertEqual(self.on_calendar(), [NEW])                           # never left with no meeting
+        self.assertEqual(self.bookings(), [(OLD, "cancelling"), (NEW, "unconfirmed")])
+        self.assert_nothing_written_again(s2)
 
     def stopped_in_her_delete_of_the_old_booking(self):
         """The kill switch lands while her delete of the old booking is in flight, and the server had
