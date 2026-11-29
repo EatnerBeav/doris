@@ -155,6 +155,16 @@ class Halted(Exception):
         self.cause = cause
 
 
+class _Outage(Exception):
+    """A short outage in a run until stopped (locked call 12, decision 154): the model or the calendar
+    failed in a way that can pass, so the email that met it and every email behind it in the pass stay
+    unread, and she reads them again at her next pass. Carries what failed and how many are left."""
+
+    def __init__(self, rule, left):
+        Exception.__init__(self, rule)
+        self.rule, self.left = rule, left
+
+
 class _CalendarDown(Exception):
     """A calendar call failed after its one retry. Carries the hold code it becomes."""
 
@@ -436,6 +446,7 @@ class _Entry:
         self.cost = None
         self.action_id = None
         self.closed = False          # its closing line is written: one per message, never two
+        self.waits = None            # a short outage left it unread (what failed): read again next pass
         self.offers_superseded = 0   # the sender's earlier open offers its own offer closed
         self.follow_up = None        # the follow-up its reply filed (brief 6.2): on its closing line too
 
@@ -520,6 +531,9 @@ class _Run:
         self.redo = set()
         self.batch_keys = set()
         self.read_failures = 0              # a run until stopped: her failed inbox reads in a row (pass_every_s)
+        self.unread = {}                    # a short outage: the emails it left unread, and for how many passes
+        self.behind = []                    # the emails of this pass after the one in hand, oldest first
+        self.closed_ids = set()             # server IDs of the mail this run closed: never opened again in it
         self.bookings_checked = False       # ruling 17 ran in this cycle (once a cycle)
         self.unread_bookings = set()        # booking IDs her check could not read, said once a run
         self.nudge_said = {}                # follow-up id -> why its nudge waits, said once a run
@@ -773,11 +787,23 @@ class _Run:
         the digest either: fail closed), and she reads again at her next pass (pass_every_s). Only a
         stop or a halt ends it. One good read starts the count again."""
         self.bookings_checked = False
+        self.redo |= set(self.unread)       # what a short outage left unread is read again now, oldest first
         try:
             if not first and self.cfg.clock_mode == "advance":
                 self.t = next_cycle(self.t + _dt.timedelta(seconds=1))
                 self.batch(self.fetch())
             self.drain()
+        except _Outage as out:
+            # The inbox was read; the model or the calendar was not there. Like a failed read, it ends
+            # the pass: nothing more is sent in it (no nudge, no digest), and her next pass reads again.
+            self.read_failures = 0
+            self.say("%s  %s did not answer, and that can pass: %s left unread, nothing booked or sent for "
+                     "%s. She reads again at her next cycle; an email left unread %d passes is held for the "
+                     "owner." % (templates.fmt_pacific(self.now()),
+                                 "The model" if out.rule == "model_down" else "The calendar",
+                                 "1 email" if out.left == 1 else "%d emails" % out.left,
+                                 "it" if out.left == 1 else "them", caps.OUTAGE_PASSES))
+            return
         except MailError as exc:
             if self.cfg.cycles is not None:
                 raise
@@ -872,8 +898,9 @@ class _Run:
     def is_new(self, item):
         if not self.ledger.server_id_seen(item.server_id):
             return True
-        if not self.redo:
-            return False
+        if not self.redo or item.server_id in self.closed_ids:
+            return False                    # read to its closing line by this run: a second copy of a
+                                            # waiting email (the same Message-ID) is not closed again each pass
         msg, _ = screens.decode(item)
         key = msg.key if msg is not None else mail.raw_key(item.raw)
         return ledger_mod.norm_id(key) in self.redo
@@ -954,7 +981,7 @@ class _Run:
         for e in rest:
             if e.settled_by() is None:
                 newest[(e.thread, e.msg.from_addr)] = e
-        for e in rest:
+        for n, e in enumerate(rest):
             self.check_halt()
             if e.settled_by() is not None:
                 self.close_screened(e)
@@ -963,8 +990,18 @@ class _Run:
                 self.close(e, "decided", "superseded", why_mod.why("policy.superseded"),
                            superseded_by=newest[(e.thread, e.msg.from_addr)].key)
             else:
+                self.behind = rest[n + 1:]
                 self.handle(e)
+                if e.waits:                 # a short outage: this email and those behind it stay unread
+                    left = set(ledger_mod.norm_id(x.key) for x in rest[n:])
+                    for k in self.batch_keys - left:
+                        self.unread.pop(k, None)    # closed earlier in this pass: no longer waiting, never read again
+                    self.redo -= self.batch_keys
+                    self.batch_keys = set()
+                    raise _Outage(e.waits, len(left))
         self.redo -= self.batch_keys
+        for k in self.batch_keys:
+            self.unread.pop(k, None)        # read to its closing line: no longer waiting
         self.batch_keys = set()
         return len(entries)
 
@@ -972,8 +1009,11 @@ class _Run:
         """A message read again that already did something before a kill or a stop: a hold, a reply
         recorded, a booking written down, or a booking its cancel or move took off. It is finished
         first (ruling 8), never superseded by a newer one and its effects left half done."""
-        if not e.redo:
-            return False
+        return e.redo and self.did_something(e)
+
+    def did_something(self, e):
+        """Her ledger holds something this message did: a hold, a reply recorded, a booking written
+        down (her ledger has it before the calendar does), or a booking its cancel or move took off."""
         if self.ledger.hold_for_message(e.key) is not None:
             return True
         if any(self.ledger.send(compose.new_message_id(self.cfg.doris_addr, e.key, t, 1)) is not None
@@ -1115,7 +1155,11 @@ class _Run:
         try:
             answer = self.classify(e)
             f = self.facts(e, answer)
-            self.act(e, f, policy.decide(f))
+            plan = policy.decide(f)
+            if (plan.hold_code == "hold.no_model" and getattr(self.model, "last_can_pass", False)
+                    and self.wait_out(e, "model_down")):
+                return
+            self.act(e, f, plan)
         except (Halted, Refused):
             raise
         except _CalendarDown as down:
@@ -1127,6 +1171,41 @@ class _Run:
                 self.hold_code(e, "hold.internal_error")
         finally:
             self.disarm()
+
+    def wait_out(self, e, rule):
+        """A short outage (locked call 12, decision 154). In a run until stopped, when the model gave no
+        answer in a way that can pass (model.last_can_pass) or the calendar did not answer twice, and
+        this message has done nothing yet (no hold, no reply, no booking in her ledger, nothing taken
+        off the calendar), it is not held: it stays unread, one `decided` line says so (step wait, with
+        the emails of this pass left unread behind it), and her next pass reads them again. The pass
+        counts for each of them: an email left unread caps.OUTAGE_PASSES passes is held as before, and
+        so is every such failure in a finite run (demo, traps), a refused key or request, and any
+        failure once her ledger holds something the message did. True when she waits."""
+        k = ledger_mod.norm_id(e.key)
+        waited = self.unread.get(k, 0)
+        if self.cfg.cycles is not None or waited >= caps.OUTAGE_PASSES or self.did_something(e):
+            return False
+        if e.action_id is not None:
+            self.ledger.finish_action(e.action_id, "wait")      # the plan it started is not carried over:
+            e.action_id = None                                  # her next pass plans it again
+        if e.in_ledger:
+            self.ledger.set_message_status(e.key, "fetched")
+        for x in [e] + self.behind:         # the pass counts for each email it leaves unread
+            kx = ledger_mod.norm_id(x.key)
+            self.unread[kx] = self.unread.get(kx, 0) + 1
+        self.write("decided", {"step": "wait", "action": "wait", "waits_on": rule, "wait": waited + 1,
+                               "of": caps.OUTAGE_PASSES, "behind": [x.key for x in self.behind],
+                               "retried": e.retried, "thread": e.thread},
+                   subject=e.subject, why=why_mod.why("wait.outage", rule=rule, n=waited + 1, of=caps.OUTAGE_PASSES))
+        e.waits = rule
+        return True
+
+    def calendar_out(self, e, down, f=None):
+        """Her read of the calendar failed twice before this message's write: in a run until stopped
+        it waits out a short outage (wait_out), else it is held as before."""
+        if down.code == "hold.calendar_down" and self.wait_out(e, "calendar_down"):
+            return None
+        return self.hold_code(e, down.code, f)
 
     def classify(self, e):
         seq = self.called("model", target=self.model_target, subject=e.subject, source=self.cfg.model_source)
@@ -1418,7 +1497,7 @@ class _Run:
             busy = slots.busy(self.read(e, slot.start_utc, slot.end_utc), slot)
         except _CalendarDown as down:
             self.drop_booking(bid)
-            return self.hold_code(e, down.code, f)
+            return self.calendar_out(e, down, f)
         if busy:
             self.drop_booking(bid)
             return self.act(e, f, policy.on_unavailable(plan, "overlap", f.thread))
@@ -1494,7 +1573,7 @@ class _Run:
         try:
             events = self.read(e, now, now + WINDOW)
         except _CalendarDown as down:
-            return self.hold_code(e, down.code, f)
+            return self.calendar_out(e, down, f)
         exclude = set()
         if plan.exclude_offered:                # times offered before, not the ones this reply already holds
             exclude = set(self.ledger.offered_starts(e.thread)) - set(
@@ -1595,7 +1674,7 @@ class _Run:
         try:
             events = self.read(e, now, now + WINDOW)
         except _CalendarDown as down:
-            return self.hold_code(e, down.code, f)
+            return self.calendar_out(e, down, f)
         found = self.find(events, now, plan, f, set(), moving=bid)
         template, hold = policy.offer_form("T18", len(found))
         if hold:
@@ -1680,7 +1759,7 @@ class _Run:
             busy = slots.busy(self.read(e, slot.start_utc, slot.end_utc), slot)
         except _CalendarDown as down:
             self.drop_booking(bid)
-            return self.hold_code(e, down.code, f)
+            return self.calendar_out(e, down, f)
         if busy:
             self.drop_booking(bid)
             return self.move_instead(e, f, plan, "overlap")
@@ -2630,6 +2709,7 @@ class _Run:
         payload.update(extra)
         self.write(kind, payload, subject=e.subject, why=why_)
         e.closed = True
+        self.closed_ids.add(e.item.server_id)
         if e.in_ledger:
             self.ledger.set_message_status(e.key, _status_for(outcome), outcome)
         if e.action_id is not None:

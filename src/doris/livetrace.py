@@ -169,6 +169,9 @@ def _event(line):
         return "message read"
     if kind == "classified":
         return "classified %s" % (p.get("cls"),)
+    if kind == "decided" and p.get("step") == "wait":
+        return "left unread (%s): read again at her next pass (pass %s of %s it may wait)" % (
+            p.get("waits_on"), p.get("wait"), p.get("of"))
     if kind == "decided":
         return _follow_up(p) or "decided %s" % (p.get("outcome") or p.get("step"),)
     if kind == "held":

@@ -66,6 +66,8 @@ CODES = {
     "policy.silent_auto": "Auto-reply or out-of-office: no reply.",
     "policy.suppress_opt_out": "The model read an opt-out: sender silenced, no reply.",
     "policy.superseded": "A newer message on this thread waits: this one is superseded.",
+    "wait.outage": ("Left unread ({rule}): the failure can pass, and nothing was booked or sent for this email, "
+                    "so she reads it again at her next pass (pass {n} of {of} it may wait; then it is held)."),
     "policy.pick_plus_question": "A pick plus a question: book the pick, the question goes on the digest.",
     "policy.resume_hold": "Read again after a restart: it was already held for the owner, so the hold stands and its notice goes out once.",
     "policy.resume_sent": "Read again after a restart: her {template} reply is already in Sent, so nothing more is sent.",

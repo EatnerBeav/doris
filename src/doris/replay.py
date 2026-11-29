@@ -309,6 +309,11 @@ class _Trace:
         return [s for s in sorted(k for k in self.called if _is_int(k) and k < seq) if s not in self.results]
 
 
+def _left_unread(group):
+    """The block's last line left its email unread (a short outage): her next read of it is the same message."""
+    return bool(group) and group[-1].get("kind") == "decided" and _payload(group[-1]).get("step") == "wait"
+
+
 def render(lines, path, label=None, message=None):
     """The replay of one receipt file; with message, only that message's block (None if it is not here)."""
     t = _Trace(lines)
@@ -319,9 +324,10 @@ def render(lines, path, label=None, message=None):
             run_lines.append(line)
             continue
         at = latest_block.get(subject)
-        if at is None or (line.get("kind") == "observed" and
+        if at is None or (line.get("kind") == "observed" and not _left_unread(blocks[at][1]) and
                           any(l.get("kind") == "observed" for l in blocks[at][1])):
-            blocks.append((subject, []))      # a Message-ID seen again (a duplicate) gets a block of its own
+            blocks.append((subject, []))      # a Message-ID seen again (a duplicate) gets a block of its own;
+                                              # one read again after a short outage goes on in its block
             at = latest_block[subject] = len(blocks) - 1
         blocks[at][1].append(line)
 
