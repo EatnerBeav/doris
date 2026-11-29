@@ -72,6 +72,14 @@ SENT_LOOK_WAIT_S = 5.0                   # live: between her two looks in Sent a
 MAIL_READ_FAILURES_IN_A_ROW = 6
 MAIL_READ_RETRY_S = 600.0
 
+# A short outage never costs the owner a thread (locked call 12, decision 152). In a run until stopped,
+# when the model gives no answer in a way that can pass (no reply, a timeout, 408, 429, a 5xx) or the
+# calendar does not answer twice before anything is written, the email that met it and every email
+# behind it in the pass stay unread, and her next pass reads them again. An email left unread this
+# many passes is held as before. A finite run (demo, traps) holds at once, as before; so does a
+# refused key or request, and any failure after her ledger holds something the message did.
+OUTAGE_PASSES = 3
+
 # --- A live run's start (decision 76) -------------------------------------------------------
 SMOKE_RECORD_MAX_AGE = _dt.timedelta(hours=24)   # how long after a smoke wrote its sent record a live run takes it
 

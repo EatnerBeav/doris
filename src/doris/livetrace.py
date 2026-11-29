@@ -123,7 +123,9 @@ def counts(lines):
     """What the run did, counted from its receipts."""
     from .loop import count_outcomes
     calls = list(_calls(lines).values())
-    out = {"messages": sum(1 for l in lines if l["kind"] == "observed" and l["payload"].get("step") != "start"),
+    # an email a short outage left unread is read again at her next pass: one message, however many reads
+    waits = sum(1 for l in lines if l["kind"] == "decided" and l["payload"].get("step") == "wait")
+    out = {"messages": sum(1 for l in lines if l["kind"] == "observed" and l["payload"].get("step") != "start") - waits,
            "model_calls": sum(1 for c in calls if c.get("call") == "model"),
            "sends": sum(1 for c in calls if c.get("call") == "send"),
            "errors": sum(1 for l in lines if l["kind"] == "error")}
@@ -169,6 +171,9 @@ def _event(line):
         return "message read"
     if kind == "classified":
         return "classified %s" % (p.get("cls"),)
+    if kind == "decided" and p.get("step") == "wait":
+        return "left unread (%s): read again at her next pass (pass %s of %s it may wait)" % (
+            p.get("waits_on"), p.get("wait"), p.get("of"))
     if kind == "decided":
         return _follow_up(p) or "decided %s" % (p.get("outcome") or p.get("step"),)
     if kind == "held":

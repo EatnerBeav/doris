@@ -413,7 +413,9 @@ def _counted(lines):
     """The counts a live trace's manifest holds, counted from the lines as its writer counts them
     (livetrace.counts and loop.count_outcomes), without loading either."""
     calls = [_payload(l).get("call") for l in lines if l.get("kind") == "called"]
-    out = {"messages": sum(1 for l in lines if l.get("kind") == "observed" and _payload(l).get("step") != "start"),
+    waits = sum(1 for l in lines if l.get("kind") == "decided" and _payload(l).get("step") == "wait")
+    out = {"messages": sum(1 for l in lines if l.get("kind") == "observed"
+                           and _payload(l).get("step") != "start") - waits,
            "model_calls": calls.count("model"), "sends": calls.count("send"),
            "errors": sum(1 for l in lines if l.get("kind") == "error"), "handled": 0, "held": 0, "human_approvals": 0}
     for line in lines:

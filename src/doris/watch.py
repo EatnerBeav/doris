@@ -301,6 +301,9 @@ def _what(kind, p):
         if p.get("step") == "plan":
             template = p.get("template")
             return "Plan: %s%s." % (_token(p.get("action")), ", " + _token(template) if template else "")
+        if p.get("step") == "wait":         # a short outage: the email stays unread until her next pass
+            return "Left unread (%s): she reads it again at her next pass (pass %s of %s it may wait)." % (
+                _token(p.get("waits_on")), _token(p.get("wait")), _token(p.get("of")))
         return _follow_up_line(p) or "Decided."
     if kind == "held":
         text = "Held for the owner: %s." % _token(p.get("outcome"))

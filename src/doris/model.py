@@ -482,6 +482,13 @@ def _yes_man_answer(msg):
 # not said: it may not last, and that email's receipt holds it like every other.
 NOTICE = None
 
+# A failure that can pass (locked call 12, decision 152): the call got no answer at all (a timeout,
+# a dropped connection), or the API said to come back (408, 429) or that the fault is its own (any
+# 5xx, 529 "overloaded" among them). Model.last_can_pass says whether the last classify ended that
+# way on its second try. A refusal (400, 401, 402, 403, 404, 413), a missing key or price, a missing
+# recorded answer and a response she cannot read are not: the next try would end the same.
+PASSING_STATUSES = frozenset({408, 429})
+
 _REFUSED_HINTS = {
     401: "Check ANTHROPIC_API_KEY.",
     402: "Check the billing of the key's Anthropic account.",
@@ -539,10 +546,12 @@ class Model(object):
         self.sleep = sleep or time.sleep
         self.scan = scan
         self.last_error = None
+        self.last_can_pass = False
         self._replay = None
 
     def classify(self, msg):
         self.last_error = None
+        self.last_can_pass = False
         h = ""
         try:
             req = build_request(msg, self.model_id)
@@ -582,19 +591,20 @@ class Model(object):
             return self._fail(h, "sensitive mail (%s): never sent to the model" % (hit,))
         headers = {"x-api-key": key, "anthropic-version": API_VERSION, "content-type": "application/json"}
         body = json.dumps(req).encode("utf-8")
-        error, refused = "no answer", None
+        error, refused, can_pass = "no answer", None, False
         for attempt in (1, 2):
             if attempt == 2:
                 self.sleep(caps.MODEL_RETRY_WAIT_S)
-            refused = None
+            refused, can_pass = None, False
             try:
                 status, data = self.http_post(API_URL, headers, body, caps.MODEL_TIMEOUT_S)
             except Exception as exc:
-                error = "call failed: %s" % (type(exc).__name__,)
+                error, can_pass = "call failed: %s" % (type(exc).__name__,), True
                 continue
             if status != 200:
                 error = "HTTP %s%s" % (status, _api_error(data, key))
                 refused = status if status in _REFUSED_HINTS else None
+                can_pass = _is_int(status) and (status in PASSING_STATUSES or 500 <= status <= 599)
                 continue
             try:
                 resp = json.loads(data.decode("utf-8"))
@@ -616,7 +626,9 @@ class Model(object):
                 NOTICE(refused_line(refused, error, self.model_id).replace(key, "[key]"))
             except Exception:
                 pass                        # the terminal is gone: the receipts keep the refusal
-        return self._fail(h, "model down after one retry: %s" % (error,))
+        answer = self._fail(h, "model down after one retry: %s" % (error,))
+        self.last_can_pass = can_pass       # as its second try ended: no answer at all, 408, 429 or a 5xx
+        return answer
 
     def _record(self, h, raw, t_in, t_out, cost):
         """The answer appended for later replay, the run's meeting link in it as "[meeting link]"
