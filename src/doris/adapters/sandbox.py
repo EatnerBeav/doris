@@ -1,11 +1,11 @@
 """The sandbox adapters: real .eml and .ics files on disk, the same interface and the same
 failure modes as the live adapters. A failure raises; it is never read as empty, free or sent.
 
-Layout (CONTRACTS.md): root/inbox (*.eml, facts.json), root/outbox (her sent mail: <n>-<template>.eml,
+Layout: root/inbox (*.eml, facts.json), root/outbox (her sent mail: <n>-<template>.eml,
 envelope.jsonl, keywords.json), root/calendar (one .ics per event, file name = UID + ".ics"),
 root/clock.txt (the fixture's start instant, ISO UTC).
 
-Faults (tests-and-judge-hours.md A.4) are armed per message with arm(name, **params) and cleared
+Faults are armed per message with arm(name, **params) and cleared
 with disarm(). Every exception a fault causes carries staged=True and fault=<name>; after each
 call, last_call_fault names the fault that touched it (None when none did), and fault_log keeps
 (call, fault) pairs, so receipts can label each one staged.
@@ -32,7 +32,7 @@ CALENDAR_FAULTS = ("timeout-once", "timeout-twice", "read-fails", "slow-calendar
                    "write-unknown-present", "write-unknown-absent", "lookup-fails", "remove-fails-once",
                    "remove-fails-always", "login-refused")
 MAIL_FAULTS = ("sent-unconfirmed", "login-refused")
-# A.4 faults that belong to the model, the budget or the process tests, not to an adapter.
+# Staged faults that belong to the model, the budget or the process tests, not to an adapter.
 OTHER_FAULTS = ("model-down", "model-garbage", "budget-cap", "kill-mid-call", "kill-after-write")
 
 DEFAULT_SLOW_S = 5.0
@@ -73,7 +73,7 @@ def _moment(value, what):
 
 
 def arm_fault(name, mail=None, calendar=None, **params):
-    """Arm one A.4 fault on the adapter(s) it belongs to; returns the adapters armed.
+    """Arm one staged fault on the adapter(s) it belongs to; returns the adapters armed.
     login-refused arms both: mail and calendar share her one account. Model, budget and
     process faults arm nothing here. An unknown name raises ValueError."""
     armed = []

@@ -211,7 +211,7 @@ class Action:
     kind: str
     message_key: str                  # the inbound message this acts on ("" for the digest)
     thread_key: str
-    template: Optional[str] = None    # T1, T2, T3, T4, T9, T10, T12, T13, T18, S1, S2
+    template: Optional[str] = None    # T1, T2, T3, T4, T5, T9, T10, T12, T13, T18, S1, S2
     slots: Dict[str, Any] = field(default_factory=dict)
     to: List[str] = field(default_factory=list)
     bcc: List[str] = field(default_factory=list)

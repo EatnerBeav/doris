@@ -37,12 +37,12 @@ The rules every send of hers keeps:
   draft was there to submit (then any imported draft is destroyed, best effort).
 - SendUnknown: the step-4 request went and no readable answer came back (lost connection,
   timeout, a 5xx, an answer that cannot be read); or the answer holds no answer for the
-  submission, or an error for its whole method, while the import did not fail (review: neither
-  says no submission was made). The caller looks in Sent; nothing here sends it again. No step
+  submission, or an error for its whole method, while the import did not fail (neither says no
+  submission was made). The caller looks in Sent; nothing here sends it again. No step
   is ever retried here.
 - A created submission is a send, even when moving her copy to Sent failed. last_copy_in_sent is
   then False: her copy may sit in Drafts, where a lookup in Sent will not find it.
-- Every part of the message is inline text/plain or her own .ics (review 14): checked before any
+- Every part of the message is inline text/plain or her own .ics: checked before any
   connection with the rest.
 - Errors carry the step and an HTTP status, a JMAP error type or an exception class name: never a
   header, a body, the token or server text.
@@ -227,7 +227,7 @@ def _origin(url, allowed_host, below=False):
 # ------------------------------------------------------------------------------------------------
 def _tls():
     """A client context that verifies the server's certificate and name, TLS 1.2 or newer: Python
-    3.9's default context sets no floor of its own (as live._tls, review 15)."""
+    3.9's default context sets no floor of its own (as live._tls)."""
     ctx = ssl.create_default_context()
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     return ctx

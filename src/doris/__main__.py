@@ -147,15 +147,19 @@ def _recorded_run(path):
 
 
 def first_line(source, model_id, key_from=None):
-    """The banner: what reads the mail, and for a live model where the key came from (model_key)."""
+    """The banner: what is simulated, what reads the mail, and for a live model where the key came from
+    (model_key). It opens with the watch page's own sentence for a sandbox run, so the terminal and the
+    page never say it two ways."""
+    from . import watch                   # only its words; the page itself starts only when asked for
+    sandbox = watch.MODE_WORDS["sandbox"]
     if source == "live":
-        return ("Sandbox. Model called live (%s, key from %s); its answers are recorded with this run."
-                % (model_id, key_from or "the environment"))
+        return ("%s Model called live (%s, key from %s); its answers are recorded with this run."
+                % (sandbox, model_id, key_from or "the environment"))
     if source == "replayed":
-        return ("Sandbox. Model answers replayed from recorded run %s. No key in .env or the environment."
-                % (_recorded_run(answers_path()),))
-    return ("Sandbox. No key and no recorded answers, so a built-in keyword stand-in (stub) reads the mail; "
-            "every receipt says stub. Put ANTHROPIC_API_KEY in .env or the environment to call the model.")
+        return ("%s Model answers replayed from recorded run %s; no model is called now. No key in .env or the "
+                "environment." % (sandbox, _recorded_run(answers_path())))
+    return ("%s No key and no recorded answers, so a built-in keyword stand-in (stub) reads the mail; every "
+            "receipt says stub. Put ANTHROPIC_API_KEY in .env or the environment to call the model." % sandbox)
 
 
 # --- demo and run --------------------------------------------------------------------------------
@@ -516,10 +520,10 @@ def supervise(mode, state, name, run_dir, config, say=None):
 def worker(argv):
     """The child the kill switch watches: one run from its config file. Exit 0 done, 1 the run
     failed (a finite run's inbox could not be read, or the chain failed its own check; a run until
-    stopped never ends on failed reads: decision 89), 3 another Doris
-    holds the ledger, 4 halted (the parent writes that line; when her supervisor is gone, she has
-    written it herself). Under run_supervised her stdin is her lifeline to it (supervisor.Lifeline).
-    A live worker's lines also go to terminal.log beside its config, for the run's trace."""
+    stopped never ends on failed reads), 3 another Doris holds the ledger, 4 halted (the parent
+    writes that line; when her supervisor is gone, she has written it herself). Under run_supervised
+    her stdin is her lifeline to it (supervisor.Lifeline). A live worker's lines also go to
+    terminal.log beside its config, for the run's trace."""
     with open(argv[0], encoding="utf-8") as fh:
         fields = json.load(fh)
     say = _say

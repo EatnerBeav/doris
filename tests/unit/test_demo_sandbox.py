@@ -257,7 +257,7 @@ class TheTemplateEmailAsTheReadmeSays(unittest.TestCase):
 
     def test_the_stand_in_day_books_it_and_confirms_to_its_sender_alone(self):
         s = self.summary
-        self.assertEqual((s.handled, s.held, s.human_approvals, s.bookings), (14, 2, 0, 3))
+        self.assertEqual((s.handled, s.held, s.human_approvals, s.bookings), (14, 2, 0, 4))
         (reply,) = [m for m in self.sent if self.SENDER in str(m["To"])]
         self.assertEqual(str(reply["To"]).strip().lower(), self.SENDER)
         self.assertIsNone(reply["Cc"])

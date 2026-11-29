@@ -1,4 +1,4 @@
-"""The ledger: her state in one SQLite file per mode (owner: state).
+"""The ledger: her state in one SQLite file per mode.
 
 Rules this file keeps:
 - Every write is committed before the call returns (autocommit, or one BEGIN IMMEDIATE ...
@@ -40,9 +40,9 @@ SEND_KINDS = ("send_reply", "send_hold_notice", "send_digest")
 #   pending      recorded before the send; the transport never had it, or refused it (MailError:
 #                it surely did not go), so it may still go out, under the same Message-ID
 #   sending      marked right before the transport is called: cut off there by a kill or a crash,
-#                it may have gone (review 2, finding 1)
+#                it may have gone
 #   unknown      it may have gone: SendUnknown, or cut off sending and absent from Sent after two looks
-#   handed_over  the transport took it (a JMAP submission created), written down before the Sent look (decision 76)
+#   handed_over  the transport took it (a JMAP submission created), written down before the Sent look
 #   confirmed    her copy is in Sent
 # From sending on, a send never goes again; the transport's refusal is the one way back to pending.
 SEND_STATES = ("pending", "sending", "unknown", "handed_over", "confirmed")
@@ -53,11 +53,10 @@ BOOKING_STATES = ("intent", "written", "confirmed", "cancelling", "cancelled", "
 # cancelling: her own cancel or move is taking the event off the calendar because the sender asked. It
 # is written down before her delete goes (A3), and it becomes cancelled once a re-read shows the event
 # gone. Until then her event may or may not be there, by her own hand, so ruling 17 never reads it: only
-# a booking still written or confirmed can be called "removed by the owner" (Fable review of PR #42, 1).
+# a booking still written or confirmed can be called "removed by the owner".
 # It only ever follows written or confirmed (set_booking_state), so it always names a booking that was
 # written.
 LIVE_BOOKING_STATES = ("intent", "written", "confirmed", "unconfirmed", "collision_unresolved", "cancelling")
-UNFINISHED_BOOKING_STATES = ("intent", "written", "unconfirmed")
 ON_CALENDAR_STATES = ("written", "confirmed")
 # A follow-up is one dated entry: `nudge` for an offer (due two business days after it went out, the
 # one nudge if it is still unanswered) and `booking_check` for a booking (until the meeting starts she
@@ -445,7 +444,7 @@ class Ledger:
 
     def set_send_state(self, message_id, state):
         """A send's state, only ever up SEND_STATES' order: one asked for below where it stands is not
-        written (decision 76: handed_over only becomes confirmed; review 2: sending never pending)."""
+        written (handed_over only becomes confirmed; sending goes back to pending only through send_refused)."""
         if state not in SEND_STATES:
             raise ValueError("send state must be one of %s, not %r" % (", ".join(SEND_STATES), state))
         mid = norm_id(message_id)
@@ -628,7 +627,7 @@ class Ledger:
         """An offer as the loop reads it: its slots in offered order, and its one nudge.
 
         A nudge is written down before it is sent (mark_nudged: the times it lists, and when), and
-        that counts only from the moment it may have reached them (Fable review of PR #42, finding 2):
+        that counts only from the moment it may have reached them:
           nudge None       no nudge, or one that surely did not go. Every slot is on the offer and
                            `nudged` is None, as the sender's only mail lists them.
           nudge "sent"     the server took it. The slots are the ones it listed (one it dropped is
@@ -715,8 +714,8 @@ class Ledger:
     def close_offers(self, thread_key, reason, sender=None, before=None) -> int:
         """Close every open offer on the thread (a plain no, a stop, a move...). Returns how many.
         sender keeps it to the offers that went to that address, and before to offers older than that
-        offer id: a newer offer to the sender supersedes their earlier ones (Fable review of PR #3,
-        finding 4). Closed offers still count against the thread."""
+        offer id: a newer offer to the sender supersedes their earlier ones. Closed offers still count
+        against the thread."""
         sql = "UPDATE offers SET closed_reason = ? WHERE thread_norm = ? AND used = 0 AND closed_reason IS NULL"
         args = [_text(reason, "reason"), norm_id(thread_key)]
         if sender is not None:

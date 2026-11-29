@@ -25,6 +25,14 @@ from doris import caps, paths, receipts, supervisor
 from tests.unit import demo_sandbox
 from tests.unit.test_restart import mini_sandbox
 
+# How every sandbox banner opens: the services that are not real, said before anything else, in the same
+# words as the watch page's header (watch.MODE_WORDS). Then what reads the mail; these tests run with no
+# key and, unless one copies them in, no recorded answers, so that is the keyword stand-in.
+SIMULATED = ("Sandbox run: her inbox, her sent mail and the calendar are files, not real accounts, and the clock "
+             "is simulated.")
+STAND_IN = (SIMULATED + " No key and no recorded answers, so a built-in keyword stand-in (stub) reads the mail; "
+            "every receipt says stub. Put ANTHROPIC_API_KEY in .env or the environment to call the model.")
+
 
 def fresh_sandbox(tmp):
     return demo_sandbox.copy_committed(os.path.join(tmp, "sandbox"))
@@ -153,8 +161,10 @@ class RecordedAnswers(Isolated):
         self.recorded()
         code, out = run_cli(["demo"])
         self.assertEqual(code, 0, out)
-        self.assertRegex(out.splitlines()[0], r"^Sandbox\. Model answers replayed from recorded run model-live-sandbox-\S+\. "
-                                              r"No key in \.env or the environment\.$")
+        first = out.splitlines()[0]                     # what is simulated first, then what reads the mail
+        self.assertTrue(first.startswith(SIMULATED + " Model answers replayed from recorded run "), first)
+        self.assertRegex(first, r" recorded run model-live-sandbox-\S+; no model is called now\. "
+                                r"No key in \.env or the environment\.$")
         (run,) = self.runs()
         self.assertTrue(os.path.basename(run).startswith("model-replayed-sandbox-"), run)
         receipts_path = os.path.join(run, "receipts.jsonl")
@@ -171,9 +181,7 @@ class Demo(Isolated):
     def test_the_demo_day_runs_under_the_kill_switch_and_says_where_answers_come_from(self):
         code, out = run_cli(["demo"])
         self.assertEqual(code, 0, out)
-        first = out.splitlines()[0]
-        self.assertTrue(first.startswith("Sandbox. "), first)
-        self.assertIn("stub", first)
+        self.assertEqual(out.splitlines()[0], STAND_IN)
         (run,) = self.runs()
         self.assertTrue(os.path.basename(run).startswith("model-stub-sandbox-"), run)
         receipts_path = os.path.join(run, "receipts.jsonl")
@@ -233,7 +241,7 @@ class Demo(Isolated):
         self.assertEqual(code, 0, out)
         (run,) = self.runs()                             # the new day's state holds only its own run
         s = summary_of(os.path.join(run, "receipts.jsonl"))
-        self.assertEqual((s["handled"], s["held"], s["human_approvals"], s["bookings"]), (13, 2, 0, 2))
+        self.assertEqual((s["handled"], s["held"], s["human_approvals"], s["bookings"]), (13, 2, 0, 3))
         self.assertEqual(self.her_outputs(), (sent, booked))      # the same day's sends and bookings, once
         (old,) = self.old_days()
         self.assertTrue(os.path.basename(old).startswith("sandbox-"), old)
@@ -537,8 +545,9 @@ class KeyFromDotEnv(Isolated):
         self.write(self.root_env, self.example_filled(self.KEY))
         code, out = run_cli(["demo"])
         self.assertEqual(code, 0, out)
-        self.assertEqual(out.splitlines()[0], "Sandbox. Model called live (%s, key from %s); its answers are recorded "
-                                              "with this run." % (model.DEFAULT_MODEL, paths.shown(self.root_env)))
+        self.assertEqual(out.splitlines()[0], "%s Model called live (%s, key from %s); its answers are recorded "
+                                              "with this run." % (SIMULATED, model.DEFAULT_MODEL,
+                                                                  paths.shown(self.root_env)))
         (spawn,) = self.spawned
         self.assertEqual(spawn["config"]["model_source"], "live")
         self.assertEqual(spawn["env"]["ANTHROPIC_API_KEY"], self.KEY)         # her worker inherits it
@@ -978,7 +987,7 @@ class Run(Isolated):
             judge.join()
         self.assertEqual(failures, [])
         self.assertEqual(code, supervisor.EXIT_HALTED, out)
-        self.assertTrue(out.startswith("Sandbox. "), out)
+        self.assertEqual(out.splitlines()[0], STAND_IN)           # a sandbox run opens as the demo does
         self.assertIn("until `%s`" % paths.command("stop"), out.splitlines()[1])
         (run,) = self.runs()
         self.assertTrue(os.path.basename(run).startswith("model-stub-sandbox-"), run)

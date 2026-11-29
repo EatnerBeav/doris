@@ -523,6 +523,8 @@ class HaltedRun(unittest.TestCase):
                                os.path.join(tmp, "no-ledger.sqlite"), stop_to_dead_ms=120)
         code, out = replay_cli([path])
         self.assertEqual(code, 0, out)
+        self.assertIn("Simulated: her clock, inbox, sent mail and calendar are the sandbox's; times are her "
+                      "clock's.", out)
         in_order(self, out, ["  Read      the inbox 1 time: no result recorded for seq 2 (in flight when the run "
                              "halted).",
                              "  Halted    Halted: a STOP file was found.",

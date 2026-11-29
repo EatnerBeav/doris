@@ -1,6 +1,6 @@
-"""python -m doris watch: the live page (live monitoring) and its Stop button (the kill switch).
+"""python3 -m doris watch: the live page (live monitoring) and its Stop button (the kill switch).
 
-    python -m doris watch [--port N]
+    python3 -m doris watch [--port N]
 
 One page, served on 127.0.0.1 only (never 0.0.0.0), so only this computer can open it. On a server, reach
 it through an SSH tunnel. It is a live tail of the newest run's receipts, the sandbox's or live (the smoke's
@@ -11,7 +11,7 @@ there. Every string reaches the page as text, never as HTML: a display name or a
 Model words never reach it (a classified line shows its class, from the closed list), nor any mail body
 (no receipt holds one), nor an error's text (only its class name).
 
-One Stop button. It does what `python -m doris stop` does, through the same function: supervisor.request_stop
+One Stop button. It does what `python3 -m doris stop` does, through the same function: supervisor.request_stop
 for each of that command's modes, the sandbox and live, with the cause watch_button. The supervisor then kills
 a running worker mid-call and writes the halted line, as for any stop. The smoke runs her loop without the
 supervisor: her own halt check stops it between calls, and the page says so for that run. Only a POST from the page itself stops
@@ -410,7 +410,8 @@ def row(line):
 # ------------------------------------------------------------------------------------------
 # The whole view of one run
 # ------------------------------------------------------------------------------------------
-MODE_WORDS = {"sandbox": "Sandbox run: the sample inbox, a calendar of files and a simulated clock.",
+MODE_WORDS = {"sandbox": "Sandbox run: her inbox, her sent mail and the calendar are files, not real accounts, "
+                         "and the clock is simulated.",
               "live": "Live run: her own mailbox and the owner's calendar."}
 SOURCE_WORDS = {
     "stub": "No key and no recorded answers, so a built-in keyword stand-in (stub) reads the mail; "
@@ -687,16 +688,16 @@ def _halt_note(line):
 
 
 # ------------------------------------------------------------------------------------------
-# Stop: what `python -m doris stop` does
+# Stop: what `python3 -m doris stop` does
 # ------------------------------------------------------------------------------------------
 def stop_modes():
-    """The modes `python -m doris stop` halts, from that command itself."""
+    """The modes `python3 -m doris stop` halts, from that command itself."""
     from . import __main__ as cli          # here, not at the top: the command line imports this module
     return tuple(cli.STOP_MODES)
 
 
 def stop_now(modes):
-    """What `python -m doris stop` does, from the page: supervisor.request_stop for each of that command's
+    """What `python3 -m doris stop` does, from the page: supervisor.request_stop for each of that command's
     modes, in its order, with the cause watch_button. Every mode is tried even when one fails.
     Returns ([(mode, cause in force)], [(mode, error class name)])."""
     done, failed = [], []
@@ -1320,5 +1321,5 @@ def main(argv) -> int:
     return 0
 
 
-if __name__ == "__main__":       # pragma: no cover - the command line runs it as `python -m doris watch`
+if __name__ == "__main__":       # pragma: no cover - the command line runs it as `python3 -m doris watch`
     sys.exit(main(sys.argv[1:]))
