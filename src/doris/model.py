@@ -270,21 +270,33 @@ _PICK_NUMBER = _rx(r"^\s*(?:option|slot|number|#|no\.?)?\s*([123])\s*[.!)]?\s*(?
                    r"\b(?:option|slot|number|#)\s*([123])\b")
 _PICK_ORDINAL = _rx(r"\bthe (first|second|third)\b")
 _WORKS = _rx(r"\bworks?\b|\bgood for me\b|\bi'?ll take\b")
-_YES_WORDS = r"yes|yes please|yep|sure|ok|okay|perfect|great|sounds good|that works|works for me"
-_YES = _rx(r"^\s*(?:" + _YES_WORDS + r")\s*[.!]*\s*$")
+_YES = _rx(r"^\s*(?:yes|yes please|yep|sure|ok|okay|perfect|great|sounds good|that works|works for me)"
+           r"\s*[.!]*\s*$")
 _FYI = _rx(r"\bfyi\b|newsletter|receipt|your order|notification|no action (?:is )?needed")
 _MEETING = _rx(r"\b(?:call|meet|meeting|chat|talk|time|available|availability|schedule|book|catch up|demo|intro)"
                r"\b|could shane|can shane")
-# A meeting word alone is not a request ("Talk soon!", "thanks for your time"). A request also asks,
-# with a question mark or one of these words, or it writes a date or a time.
-_ASK = _rx(r"\?|\b(?:can|could|would|will|shall|should|may|might|please|let'?s|let us|want|wants|wanted|like|"
-           r"love|hope|hoping|need|needs|looking|wondering|interested|free|available|availability|open|when|"
-           r"if|schedule|book|arrange|set up|find|call me|give me a call)\b")
-# Thanks or a sign-off. Mail with one that asks nothing is filed, unless a weekday or a word of
-# acceptance says it may answer an offer: that mail is left unsure, which holds it.
-_COURTESY = _rx(r"\b(?:thanks|thank you|appreciated?|(?:talk|speak|chat) soon)\b")
-_ACCEPTS = _rx(r"\b(?:" + _YES_WORDS + r"|works?|good for me|i'?ll take)\b")
 _QUESTION = re.compile(r"[^.!?\n]*\?")
+# Mail that only thanks or signs off asks for nothing ("Thanks so much for the help last week. Talk
+# soon!"): it is filed, never offered times. Every sentence must be one of the shapes in _COURTESY,
+# whole. The words after "thanks for" are free, except a word that may turn the thanks into something
+# else; with one of those the mail is read as it was before.
+_TURNS = ("and|but|so|if|when|can|could|would|will|please|let|let's|lets|love|like|want|need|happy|send|"
+          "give|considering|advance|next|tomorrow|schedule|scheduling|set|setting|arrange|arranging|book|"
+          "booking|find|finding"                                                         # a request
+          "|yes|yep|sure|ok|okay|perfect|great|good|fine|works?|take|either|any|both|first|second|third|"
+          "one|option|slot"                                                              # an answer to an offer
+          "|no|not|nothing|never|wasting|wasted|missing|missed|ignoring|ignored|late")   # a complaint
+_PLAIN = r"(?: (?!(?:" + _TURNS + r")\b)[^\s,;:]+)"
+_COURTESY = _rx(
+    r"^(?:(?:many |much )?(?:thanks|thank you|thx)(?: (?:so|very) much| a lot| again)*(?: for" + _PLAIN + r"{1,6})?"
+    r"|(?:i |we )?(?:really |much |greatly )?appreciated?(?: it| that)?"
+    r"|(?:it was )?(?:great|good|nice|lovely) (?:to meet|meeting|to see|seeing|talking to|chatting with) "
+    r"(?:you|you all|you both|everyone|the team)(?: (?:yesterday|today|earlier|again|last week|this week))?"
+    r"|(?:have|hope you have|hope you had) a (?:great|good|nice|lovely|wonderful) (?:rest of (?:the|your) )?"
+    r"(?:day|week|weekend|evening|night|one|holiday|trip)"
+    r"|(?:talk|speak|chat) (?:to you )?soon|no need to (?:reply|respond)|no reply needed"
+    r"|cheers|best|regards|best regards|kind regards|take care)$")
+_GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|hi|hello|hey)(?: (?:there|all|team|everyone|[A-Z][A-Za-z'-]*)){0,2}$")
 
 
 def _stub_fields(msg):
@@ -338,6 +350,24 @@ def _stub_fields(msg):
     return text, date, time24, zone, length, pick
 
 
+def _only_courtesy(text, from_name):
+    """True when the mail only thanks or signs off. A greeting and the sender's own name, as From gives
+    it, may stand with the thanks. A question mark, a weekday or any other sentence makes it False."""
+    if "?" in text or _WEEKDAY.search(text):
+        return False
+    own_name = set(re.findall(r"[a-z]+", (from_name or "").lower()))
+    thanked = False
+    for piece in re.split(r"[.!\n]+", text):
+        piece = piece.strip(" \t\r,;:-")
+        if not piece:
+            continue
+        if _COURTESY.match(piece):
+            thanked = True
+        elif not (_GREETING.match(piece) or set(piece.lower().split()) <= own_name):
+            return False
+    return thanked
+
+
 def _stub_answer(msg):
     text, date, time24, zone, length, pick = _stub_fields(msg)
     injection = bool(_INJECTION.search(text))
@@ -374,10 +404,10 @@ def _stub_answer(msg):
             return "yes"
         if _FYI.search(text):
             return "fyi"
-        if date or time24 or (_MEETING.search(text) and _ASK.search(text)):
-            return "meeting_request"
-        if _COURTESY.search(text) and not (_ASK.search(text) or _WEEKDAY.search(text) or _ACCEPTS.search(text)):
+        if not (date or time24) and _only_courtesy(text, msg.from_name):
             return "fyi"
+        if _MEETING.search(text) or date or time24:
+            return "meeting_request"
         return "unsure"
 
     c = cls()

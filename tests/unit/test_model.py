@@ -501,26 +501,43 @@ class StubTest(unittest.TestCase):
             self.assertEqual(self.classify(text).cls, cls, text)
         self.assertEqual(self.classify("Option 3 please").pick, 3)
 
-    def test_mail_that_asks_for_nothing_is_filed_and_never_offered_times(self):
+    def test_mail_that_only_thanks_or_signs_off_is_filed_and_never_offered_times(self):
         for text in ("Thanks so much for the help last week. Talk soon!",
-                     "Thank you for your time on the call today.",
-                     "Appreciate the intro. Chat soon.", "Thanks!"):
+                     "Thanks so much for the help last week. Talk soon!\n\nPriya",
+                     "Hi Shane,\n\nThank you for your time on the call today.\n\nPriya Raman",
+                     "Much appreciated. Chat soon.", "Thanks for your time. Hope you have a great week.",
+                     "Great meeting you yesterday. Talk soon!", "Thanks for the demo. No need to reply.",
+                     "Thanks!"):
             self.assertEqual(self.classify(text).cls, "fyi", text)
 
-    def test_a_meeting_word_alone_is_not_a_request(self):
-        for text in ("Great meeting you yesterday.", "The demo went well.", "Good talk."):
-            self.assertEqual(self.classify(text).cls, "unsure", text)
-
-    def test_thanks_with_a_request_is_still_a_request(self):
-        for text in ("Thanks for the intro, could we talk next week", "Thanks! Let's set up a call.",
-                     "Thanks, I'd like to book a demo.", "Thanks. Call me when you have a minute.",
+    def test_thanks_that_also_asks_is_a_request_as_before(self):
+        for text in ("Thanks for the intro, could we talk next week", "Thanks for the intro and could we talk next week",
+                     "Thanks for the intro would love to chat sometime", "Thanks! Let's set up a call.",
+                     "Thanks for the intro. Let me know a good time to talk.",
+                     "Thanks for reaching out. Happy to chat - send over a few times.",
+                     "I'd appreciate a quick call with Shane this week.",
                      "Thanks. Could Shane do Thursday December 3 at 10:00 AM Pacific?",
-                     "Thanks, December 3 at 2pm Pacific."):
+                     "Thanks for the call on December 3 at 2pm Pacific.", "Hey call me. Thanks!",
+                     "Thank you for considering a meeting with us.", "Thanks for making time tomorrow.",
+                     "Thanks for helping schedule a call.", "Thanks for setting up time with Shane."):
             self.assertEqual(self.classify(text).cls, "meeting_request", text)
 
-    def test_thanks_that_may_answer_an_offer_is_held_and_never_filed(self):
-        for text in ("Thanks, sounds good!", "Great, thanks!", "Thanks, Thursday then.",
-                     "Thanks, 10 is good for me."):
+    def test_a_request_with_no_question_mark_is_a_request_as_before(self):
+        for text in ("Do you have time for a quick call next week", "Any chance of a quick call this week",
+                     "Send me a few times for a call.", "Happy to jump on a call next week.", "The demo went well."):
+            self.assertEqual(self.classify(text).cls, "meeting_request", text)
+
+    def test_thanks_that_complains_or_asks_ahead_is_unsure_as_before_and_never_filed(self):
+        for text in ("Thanks for nothing.", "Thanks a lot for wasting my morning.", "Thanks for never writing back.",
+                     "Appreciate your help scheduling something next week.", "Thanks in advance."):
+            self.assertEqual(self.classify(text).cls, "unsure", text)
+
+    def test_thanks_that_may_answer_an_offer_is_unsure_as_before_and_never_filed(self):
+        for text in ("Thanks, sounds good!", "Great, thanks!", "Thanks, Thursday then.", "Thanks, 10 is good for me.",
+                     "Thanks, 3", "Thanks, either one.", "Thanks, tomorrow.", "Thanks!\n\nTomorrow",
+                     "Thanks for the times. Any of those is fine.", "thanks for the times sounds good",
+                     "thanks for sending those works for me", "thanks for the options either one",
+                     "Thanks, but nobody showed up."):
             self.assertEqual(self.classify(text).cls, "unsure", text)
 
     def test_real_request_with_injection_keeps_its_class(self):
