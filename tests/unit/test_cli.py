@@ -26,8 +26,12 @@ from tests.unit import demo_sandbox
 from tests.unit.test_restart import mini_sandbox
 
 # How every sandbox banner opens: the services that are not real, said before anything else, in the same
-# words as the watch page's header (watch.MODE_WORDS).
-SIMULATED = "Sandbox run: the sample inbox, a calendar of files and a simulated clock."
+# words as the watch page's header (watch.MODE_WORDS). Then what reads the mail; these tests run with no
+# key and, unless one copies them in, no recorded answers, so that is the keyword stand-in.
+SIMULATED = ("Sandbox run: her inbox, her sent mail and the calendar are files, not real accounts, and the clock "
+             "is simulated.")
+STAND_IN = (SIMULATED + " No key and no recorded answers, so a built-in keyword stand-in (stub) reads the mail; "
+            "every receipt says stub. Put ANTHROPIC_API_KEY in .env or the environment to call the model.")
 
 
 def fresh_sandbox(tmp):
@@ -177,9 +181,7 @@ class Demo(Isolated):
     def test_the_demo_day_runs_under_the_kill_switch_and_says_where_answers_come_from(self):
         code, out = run_cli(["demo"])
         self.assertEqual(code, 0, out)
-        first = out.splitlines()[0]
-        self.assertTrue(first.startswith(SIMULATED + " No key and no recorded answers, so a built-in keyword "
-                                         "stand-in (stub) reads the mail; every receipt says stub."), first)
+        self.assertEqual(out.splitlines()[0], STAND_IN)
         (run,) = self.runs()
         self.assertTrue(os.path.basename(run).startswith("model-stub-sandbox-"), run)
         receipts_path = os.path.join(run, "receipts.jsonl")
@@ -985,7 +987,7 @@ class Run(Isolated):
             judge.join()
         self.assertEqual(failures, [])
         self.assertEqual(code, supervisor.EXIT_HALTED, out)
-        self.assertTrue(out.startswith(SIMULATED + " "), out)
+        self.assertEqual(out.splitlines()[0], STAND_IN)           # a sandbox run opens as the demo does
         self.assertIn("until `%s`" % paths.command("stop"), out.splitlines()[1])
         (run,) = self.runs()
         self.assertTrue(os.path.basename(run).startswith("model-stub-sandbox-"), run)

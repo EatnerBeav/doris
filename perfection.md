@@ -151,7 +151,7 @@ Panel average: 75 of 100. Straight 5s are 25 points away.
 - **Evidence:** judges' runs. Decision 34 already asks for one clear line saying which key to add.
 - **Judges:** 1, 2, 3.
 - **Files:** `sandbox/README.md`, `README.md`, a ready-to-edit template email in `sandbox/`, `adapters/sandbox.py` (refuse a Date outside the run's window), `model.py` (the stand-in files anything that asks for nothing), `story.py` or `__main__.py` (the one line on how to have it read).
-- **In flight:** in part. PR #36: a filled `.env` is read, and a refused key is said once. **Done (PR #40):** `sandbox/README.md` says the no-key hold first, `sandbox/your-email.eml` is the ready-to-edit template (no facts.json line needed), with a test that runs it through the stand-in day. **README done (PR #50):** points at the template, no facts.json line, and the `.env` step. **The line on how to have it read is done (PR #53):** a no-key demo that held an email for want of a recorded answer says so once after the story. Left: the stand-in (`model.py`, its own thread) and the Date window, which was left unbuilt on purpose.
+- **In flight:** in part. PR #36: a filled `.env` is read, and a refused key is said once. **Done (PR #40):** `sandbox/README.md` says the no-key hold first, `sandbox/your-email.eml` is the ready-to-edit template (no facts.json line needed), with a test that runs it through the stand-in day. **README done (PR #50):** points at the template, no facts.json line, and the `.env` step. **The line on how to have it read is done (PR #53):** a no-key demo that held an email for want of a recorded answer says so once after the story. Left: the stand-in (`model.py`, PR #52) and the Date window, which was left unbuilt on purpose.
 - **Needs Shane:** no.
 
 ### 16. Working files sit in the repo root (0.3)
@@ -193,13 +193,13 @@ From `src/` alone the audit gives Engineering a 4 and names these, with items 10
 ### 20. Printed commands say `python` (small)
 - **What:** a stock Mac has no `python`; the README says `python3`, and `py` on Windows.
 - **Evidence:** `story.py` is fixed in PR #37. Left, checked: `__main__.py:474` and `redteam.py:1764-1765`.
-- **Judges:** 1, 3, and the audit (finding 2). **In flight:** in part. **Needs Shane:** no. **Done:** `redteam.py` (PR #41) and `verify` (PR #53). Every printed command now goes through `paths.command`.
+- **Judges:** 1, 3, and the audit (finding 2). **In flight:** in part. **Needs Shane:** no. **Done:** `redteam.py` (PR #41) and `verify` (PR #53): every command printed on the terminal goes through `paths.command`. The red team's written report names `python3`, with `py` for Windows beside it. Left: the committed `tests/redteam/RESULTS.md` still says `python`, until its one re-record at the freeze.
 
 ### 21. Oversize mail costs a minute of CPU before it is held (0.1)
 - **What:** a 30 MB email took about 75 seconds before the hold, because the stop scan reads the whole text first.
 - **Judges:** 2.
 - **Files:** `screens.py`, `mail.py`.
-- **In flight:** no. **Needs Shane:** no, as a speed fix only. The order stays: ruling 9 puts stop before every rule, so size cannot be checked first. **Halved (PR #41):** a 30 MB email takes about 30 seconds, down from 60. The rest has its own thread.
+- **In flight:** no. **Needs Shane:** no, as a speed fix only. The order stays: ruling 9 puts stop before every rule, so size cannot be checked first. **About halved (PR #41).** The rest has its own thread.
 
 ### 22. Small wording (under 0.1)
 - A confirmation to a sender who wrote Pacific reads "10:00 AM Pacific (18:00 UTC)".

@@ -531,7 +531,7 @@ def record_halt(mode, run_name, cause, receipts_path, ledger_path, *, receipts_m
 # ------------------------------------------------------------------------------------------
 POLL_S = 0.1                 # how often the supervisor looks for a halt
 
-# The worker's own exit codes (Wolf, 11:5x PT): 3 = it could not take the ledger lock (another
+# The worker's own exit codes: 3 = it could not take the ledger lock (another
 # Doris has it; it printed LOCK_REFUSAL), 4 = it saw a halt itself (G1, or HALT written at the
 # budget cap). run_supervised returns the same numbers for the same outcomes.
 WORKER_EXIT_LOCKED = 3

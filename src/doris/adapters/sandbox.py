@@ -32,7 +32,7 @@ CALENDAR_FAULTS = ("timeout-once", "timeout-twice", "read-fails", "slow-calendar
                    "write-unknown-present", "write-unknown-absent", "lookup-fails", "remove-fails-once",
                    "remove-fails-always", "login-refused")
 MAIL_FAULTS = ("sent-unconfirmed", "login-refused")
-# A.4 faults that belong to the model, the budget or the process tests, not to an adapter.
+# Staged faults that belong to the model, the budget or the process tests, not to an adapter.
 OTHER_FAULTS = ("model-down", "model-garbage", "budget-cap", "kill-mid-call", "kill-after-write")
 
 DEFAULT_SLOW_S = 5.0
@@ -73,7 +73,7 @@ def _moment(value, what):
 
 
 def arm_fault(name, mail=None, calendar=None, **params):
-    """Arm one A.4 fault on the adapter(s) it belongs to; returns the adapters armed.
+    """Arm one staged fault on the adapter(s) it belongs to; returns the adapters armed.
     login-refused arms both: mail and calendar share her one account. Model, budget and
     process faults arm nothing here. An unknown name raises ValueError."""
     armed = []

@@ -410,7 +410,8 @@ def row(line):
 # ------------------------------------------------------------------------------------------
 # The whole view of one run
 # ------------------------------------------------------------------------------------------
-MODE_WORDS = {"sandbox": "Sandbox run: the sample inbox, a calendar of files and a simulated clock.",
+MODE_WORDS = {"sandbox": "Sandbox run: her inbox, her sent mail and the calendar are files, not real accounts, "
+                         "and the clock is simulated.",
               "live": "Live run: her own mailbox and the owner's calendar."}
 SOURCE_WORDS = {
     "stub": "No key and no recorded answers, so a built-in keyword stand-in (stub) reads the mail; "

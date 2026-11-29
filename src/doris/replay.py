@@ -353,7 +353,7 @@ def _heading(lines, path, label, start):
     mode = start.get("mode") or (lines[0].get("mode") if lines else None)
     about = "Mode %s; %s." % (shown(mode), _source_words(start.get("model_source"), start.get("model")))
     if start.get("simulated") is True:
-        about += " Simulated: her clock, inbox and calendar are the sandbox's; times are her clock's."
+        about += " Simulated: her clock, inbox, sent mail and calendar are the sandbox's; times are her clock's."
     manifest = _manifest(path, lines)
     return "\n".join((first, chain) + ((manifest,) if manifest else ()) + (about,))
 
