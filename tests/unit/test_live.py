@@ -1895,10 +1895,15 @@ class DeadlineTest(CalFixture):
         self.assertLess(time.monotonic() - started, 1.0)
 
     def test_a_call_within_its_deadline_is_unchanged(self):
+        """The deadline is far off on purpose: this test is about an answer that comes in pieces, not
+        about how fast the fake server sends them. Its 1 ms wait after each byte is a whole tick of
+        the system clock on Windows before Python 3.11 (15.6 ms unless something asked for a finer
+        one), which makes a few hundred bytes more than 5 s, and with a 5 s deadline this test failed
+        on that leg alone."""
         self.dav.put(BID + ".ics", her_event())
         self.dav.fault["GET"] = "drip_body"
         self.dav.drip_s = 0.001
-        self.assertEqual(self.make_calendar(timeout_s=5.0).get(BID), ics.read_event(her_event()))
+        self.assertEqual(self.make_calendar(timeout_s=60.0).get(BID), ics.read_event(her_event()))
 
 
 class CalDAVTransportTest(unittest.TestCase):
