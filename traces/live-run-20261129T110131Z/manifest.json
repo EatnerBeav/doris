@@ -1,0 +1,33 @@
+{
+ "commit": "cda448485812aa8eb69e887089de481b426b8aa0",
+ "cost_usd": 0.028318,
+ "counts": {
+  "errors": 0,
+  "handled": 7,
+  "held": 0,
+  "human_approvals": 0,
+  "messages": 7,
+  "model_calls": 7,
+  "sends": 5
+ },
+ "ended_utc": "2026-11-29T14:01:17Z",
+ "exit_code": 4,
+ "files": [
+  "manifest.json",
+  "receipts.jsonl",
+  "terminal.log",
+  "timeline.txt"
+ ],
+ "first_failing_step": null,
+ "kind": "run",
+ "mode": "live",
+ "model": "claude-sonnet-5-5",
+ "outcome": "pass",
+ "receipt_chain": {
+  "lines": 693,
+  "ok": true,
+  "reason": "ok"
+ },
+ "run_name": "model-live-live-20261129T110131Z",
+ "started_utc": "2026-11-29T11:01:31Z"
+}
