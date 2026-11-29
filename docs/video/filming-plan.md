@@ -87,7 +87,7 @@ The live run and the Stop beat no longer share a halt, so nothing has to be stop
 | Sun take 3 | Fri Dec 4, 10:00 AM Pacific | free at 12:27 PM Sat; `look` again |
 | Spare | Thu Dec 3, 4:00 PM, then 9:00 AM Pacific | `look` |
 
-On Saturday at 12:27 PM whizz@ was busy Thursday 10:00 AM to 12:00 PM and 1:00 to 2:00 PM, Friday 9:00 to 10:00 AM and 1:00 to 5:00 PM. Last night's drip asked only for Dec 7 to 18, but an offer of the nearest times can land earlier, so `look` is the word on the day.
+On Saturday at 12:27 PM whizz@ was busy Thursday 10:00 AM to 12:00 PM and 1:00 to 2:00 PM, Friday 9:00 to 10:00 AM and 1:00 to 5:00 PM. Last night's nine bookings all stand Dec 7 to 18 (decision 151), clear of these; `look` is still the word on the day.
 
 **If her time is taken** (offers-A, decision 126): she does not book. Rae gets "Shane isn't available at [her time], but is available at any of these, 30 min each:" with that day's slot nearest to her time first, then the same time on the nearest other days, and the take no longer tells the booking story. Checked in the cloud with Gmail-shaped mail: a taken Fri Dec 4, 1:00 PM was offered Fri Dec 4, 12:30 PM, then 1:00 PM on the two nearest free days. Use the next free time from `look` instead.
 
