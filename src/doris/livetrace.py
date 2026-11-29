@@ -1,8 +1,8 @@
 """traces/live-<kind>-<UTC stamp>/: the trace every live run keeps, pass or fail.
 
 The standing rule: every live run, the smoke included, keeps its full receipt trace in traces/,
-marked live, with the date, the commit and the measured cost, committed from wide, pass or fail.
-`python -m doris smoke` writes traces/live-smoke-<stamp>/ and `python -m doris run --live` writes
+marked live, with the date, the commit and the measured cost, committed from our server, pass or fail.
+`python3 -m doris smoke` writes traces/live-smoke-<stamp>/ and `python3 -m doris run --live` writes
 traces/live-run-<stamp>/ when it ends, whatever the outcome. Each folder holds:
 
   receipts.jsonl  the receipts of her loop's run, byte for byte as written (none when no loop ran,
@@ -308,7 +308,7 @@ def _write_text(path, text):
         fh.write(text)
 
 
-class Printed(object):
+class Printed:
     """A command's terminal: each line goes to `out` (print, by default) and is kept with its UTC time,
     and, with path, appended to that file at once (so a line printed just before a crash is kept)."""
 
