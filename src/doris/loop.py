@@ -995,7 +995,8 @@ class _Run:
         if not (r.screen == 4 and r.outcome == "file" and self.acted_on(e)):
             return False
         if self.ledger.hold_for_message(e.key) is not None or self.replied(e):
-            return False                    # held already, or answered: only its closing line was owed
+            return False                    # answered: only its closing line was owed. Held already: filed
+                                            # as before this rule (a notice the kill kept back is not sent)
         self.observe(e)
         self.error(e, "stop_scan", RuntimeError("the sender opted out while this message was part way done; "
                                                "what it had done is left as it is"))

@@ -210,7 +210,9 @@ class Demo(Isolated):
         stopper.join()
         self.assertEqual(code, supervisor.EXIT_HALTED, out)           # the story never changes the exit code
         self.assertIn("up to the stop, from her receipts.", out)
-        self.assertIn("Nothing more goes out until %s." % paths.command("resume"), out)
+        # read with the line breaks out: where the stop lands decides how much the story says before this
+        # sentence ("1 queued item dropped." or "Nothing queued was dropped."), and so where it wraps
+        self.assertIn("Nothing more goes out until %s." % paths.command("resume"), " ".join(out.split()))
         (halted_run,) = self.runs()
         self.assertEqual(run_cli(["resume"])[0], 0)
         code, out = run_cli(["demo"])
