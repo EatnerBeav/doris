@@ -415,8 +415,8 @@ def _counted(lines):
     every screen states."""
     calls = [_payload(l).get("call") for l in lines if l.get("kind") == "called"]
     tally = counts_mod.tally(lines)
-    return {"messages": sum(1 for l in lines if l.get("kind") == "observed" and _payload(l).get("step") != "start"),
-            "model_calls": tally["model_calls"], "sends": calls.count("send"),
+    return {"messages": tally["emails"] + tally["held_bookings"], "model_calls": tally["model_calls"],
+            "sends": calls.count("send"),
             "errors": sum(1 for l in lines if l.get("kind") == "error"), "handled": tally["handled"],
             "held": tally["held"], "human_approvals": tally["human_approvals"]}
 

@@ -282,7 +282,7 @@ class SandboxDay(unittest.TestCase):
         self.assertEqual(panes[1]["value"], str(sum(1 for l in self.lines if l["kind"] == "called")))
         self.assertEqual(panes[2]["value"], str(sum(1 for l in self.lines if l["kind"] in receipts.WHY_KINDS)))
         self.assertEqual(panes[3]["value"], "none (stub)")                 # as the terminal says it
-        self.assertEqual(panes[3]["note"], "%d model calls." % summary["model_calls"])
+        self.assertEqual(panes[3]["note"], "%d stand-in calls." % summary["model_calls"])   # the stand-in read it
         # the rubric's own number beside it: every receipt line is a step, and none waited on a person
         self.assertEqual(self.snap["status"], "%s %d steps, 0 waited on a human." % (finished, len(self.lines)))
         self.assertIn("%d steps, 0 waited on a human." % len(self.lines), self.page)

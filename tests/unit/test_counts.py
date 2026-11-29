@@ -34,6 +34,11 @@ def seen(subject, **payload):
     return line("observed", payload, subject)
 
 
+def copy_of(subject, server_id):
+    """One delivered copy of a message she already had, as the loop writes it: observed, then dropped."""
+    return [seen(subject, server_id=server_id), closed(subject, "skip", DUP)]
+
+
 def closed(subject, outcome="file", why=None):
     return line("decided", {"outcome": outcome}, subject, why)
 
@@ -77,6 +82,14 @@ class TheRules(unittest.TestCase):
         day = [START] + repeat("a")
         self.assertEqual(counts.sort(day), {})
         self.assertEqual(self.numbers(day, "emails", "handled", "held", "unfinished", "repeats"), (0, 0, 0, 0, 1))
+
+    def test_a_copy_read_again_after_a_restart_is_still_one_repeat(self):
+        # a kill part way, then a restart: the same copy (one server_id) is read and dropped a second time
+        day = ([START] + copy_of("a", "copy.eml") + [seen("a", server_id="first.eml")]
+               + [START] + copy_of("a", "copy.eml") + [seen("a", server_id="first.eml"), closed("a", "book")])
+        self.assertEqual(self.numbers(day, "emails", "handled", "repeats"), (1, 1, 1))
+        two = [START, seen("a", server_id="first.eml"), closed("a")] + copy_of("a", "b.eml") + copy_of("a", "c.eml")
+        self.assertEqual(self.numbers(two, "emails", "handled", "repeats"), (1, 1, 2))
 
     def test_a_repeat_closed_before_its_message_finished_leaves_it_unfinished(self):
         day = [START] + repeat("a") + [seen("a")]
@@ -183,12 +196,74 @@ class TheStoryOfARepeat(unittest.TestCase):
 
     def test_a_message_once_held_is_told_as_held_whatever_a_later_line_says(self):
         d = self.held_day()
+        before = story.build(d.lines)
         d.mail("m1", "Elena Voss", "elena@harborline.example")
         d.close("m1", "dropped", "screen.silenced_sender")
         s = story.build(d.lines)
-        self.assertEqual(s["needs"]["title"].split(":")[0], "Needs Shane (1)")
+        self.assertEqual(s["needs"], before["needs"])
+        self.assertEqual(s["needs"]["rows"][0][1:], ["Elena Voss", "money, legal or a complaint"])
+        self.assertEqual(s["threads"], before["threads"])
         self.assertIn("0 handled by her", s["headline"])
         self.assertIn("1 held for Shane", s["headline"])
+
+    def test_a_copy_under_another_name_never_renames_the_message(self):
+        # a judge edits the From of a demo email and keeps its Message-ID: the loop drops the copy, and
+        # the booking stays under the name of the sender who asked for it, whichever is delivered first
+        for copy_first in (True, False):
+            d = Day()
+            if copy_first:
+                d.mail("m1", "Jude Tester", "jude@tester.example")
+                d.close("m1", "skip", "screen.duplicate")
+            d.mail("m1", "Priya Raman", "priya@northwind.example")
+            d.close("m1", "file", "policy.file_fyi")
+            if not copy_first:
+                d.mail("m1", "Jude Tester", "jude@tester.example")
+                d.close("m1", "skip", "screen.duplicate")
+            s = story.build(d.lines)
+            self.assertEqual([row[0] for row in s["threads"]["rows"]], ["Priya Raman"], copy_first)
+
+    def test_a_fault_is_called_staged_only_when_the_sandbox_staged_it(self):
+        def retried(staged):
+            d = Day()
+            d.add("observed", {"from_name": "Ann Bell", "from_addr": "ann@bell.example", "thread": "m1",
+                               "simulated": {"fault": "timeout-once"} if staged else {"forwarded": "yes"}}, "m1")
+            d.call("m1", "calendar_query", "busy", {"ok": False, "error": "timeout"})
+            d.close("m1", "book", "policy.book_clear_time", template="T1", booking_id="doris-aaa", retried=True)
+            return story.build(d.lines)["threads"]["rows"][0][1]
+
+        def collided(staged):
+            d = Day()
+            d.add("observed", {"from_name": "Ann Bell", "from_addr": "ann@bell.example", "thread": "m1",
+                               "simulated": {"fault": "lands-between"} if staged else {}}, "m1")
+            d.close("m1", "offer", "policy.collision_reoffer", template="T4")
+            return story.build(d.lines)["threads"]["rows"][0][1]
+
+        self.assertIn("(the calendar timed out once, staged; she retried)", retried(True))
+        self.assertIn("(the calendar timed out once; she retried)", retried(False))
+        self.assertIn("a staged event landed while she booked it", collided(True).lower())
+        self.assertIn("another event landed while she booked it", collided(False).lower())
+        self.assertNotIn("staged", collided(False) + retried(False))
+
+    def test_a_check_of_a_booking_cut_off_before_its_hold_is_still_told(self):
+        d = Day()
+        d.add("observed", {"step": "booking_check", "booking_id": "doris-aaa", "from_name": "Ann Bell"},
+              "booking:doris-aaa")
+        s = story.build(d.lines)
+        self.assertEqual(len(s["threads"]["rows"]), 1)
+        self.assertEqual(counts.tally(d.lines)["emails"], 0)
+
+    def test_a_line_that_is_both_a_nudge_and_a_closing_line_never_breaks_the_story(self):
+        # the loop writes no such line; one that verifies must still be told, the same way counts counts it
+        d = Day()
+        d.mail("m1", "Ann Bell", "ann@bell.example")
+        d.add("decided", {"step": "nudge", "outcome": "file", "thread": "m1", "sender": "ann@bell.example"}, "m1")
+        d.mail("m2", "Bo Cole", "bo@cole.example")
+        d.add("held", {"step": "nudge", "outcome": "hold:money"}, "m2", {"code": "hold.money", "text": "Held."})
+        s = story.build(d.lines)
+        t = counts.tally(d.lines)
+        self.assertEqual((t["handled"], t["held"]), (1, 1))
+        self.assertTrue(s["headline"].startswith("2 emails came in: 1 handled by her"), s["headline"])
+        self.assertEqual(s["needs"]["title"].split(":")[0], "Needs Shane (1)")
 
 
 class EveryDemoEmailDeliveredTwice(unittest.TestCase):
@@ -236,12 +311,10 @@ class EveryDemoEmailDeliveredTwice(unittest.TestCase):
 
     def test_the_story_states_the_same_numbers_and_says_the_repeats_once(self):
         for day in (self.plain, self.twice):
-            t = counts.tally(day["lines"])
             headline = story.build(day["lines"])["headline"]
-            self.assertTrue(headline.startswith("%d emails came in: %d handled by her (" % (t["emails"], t["handled"])),
-                            headline)
-            self.assertIn("), %d held for Shane. " % t["held"], headline)
-            self.assertIn(" %d human approvals." % t["human_approvals"], headline)
+            self.assertTrue(headline.startswith("15 emails came in: 13 handled by her (6 answered, 7 needed no "
+                                                "reply), 2 held for Shane. 2 meetings on his calendar."), headline)
+            self.assertTrue(headline.endswith(" 0 human approvals."), headline)
         self.assertNotIn("repeat", story.build(self.plain["lines"])["headline"])
         self.assertIn(" 14 repeats of mail she already had were dropped.",
                       story.build(self.twice["lines"])["headline"])
@@ -253,19 +326,17 @@ class EveryDemoEmailDeliveredTwice(unittest.TestCase):
 
     def test_replay_and_a_live_traces_manifest_count_the_same(self):
         for day in (self.plain, self.twice):
-            t = counts.tally(day["lines"])
             for counted in (replay._counted(day["lines"]), livetrace.counts(day["lines"])):   # noqa: SLF001
-                self.assertEqual((counted["handled"], counted["held"], counted["human_approvals"],
-                                  counted["model_calls"]),
-                                 (t["handled"], t["held"], t["human_approvals"], t["model_calls"]))
+                self.assertEqual((counted["messages"], counted["handled"], counted["held"],
+                                  counted["human_approvals"], counted["model_calls"]), (15, 13, 2, 0, 9))
 
     def test_the_watch_page_states_the_same_numbers(self):
         for day in (self.plain, self.twice):
-            t = counts.tally(day["lines"])
             folder = os.path.dirname(day["summary"].receipts_path)
             snap = watch.snapshot(watch.Run(os.path.basename(folder), folder, "throwaway", 0, True, False, True))
-            self.assertIn("%d handled, %d held, 0 human approvals." % (t["handled"], t["held"]), snap["status"])
-            self.assertIn("%d steps, 0 waited on a human." % t["steps"], snap["status"])
+            self.assertIn("13 handled, 2 held, 0 human approvals.", snap["status"])
+            self.assertIn("%d steps, 0 waited on a human." % len(day["lines"]), snap["status"])
+            self.assertEqual(snap["panes"][3]["note"], "9 stand-in calls.")
 
 
 if __name__ == "__main__":

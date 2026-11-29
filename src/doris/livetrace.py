@@ -123,7 +123,8 @@ def counts(lines):
     """What the run did, counted from its receipts."""
     calls = list(_calls(lines).values())
     tally = counts_mod.tally(lines)         # handled, held, approvals and model calls: one count for every screen
-    return {"messages": sum(1 for l in lines if l["kind"] == "observed" and l["payload"].get("step") != "start"),
+    # messages: distinct ones (one delivered twice is one), and a booking found gone is one more (it is held)
+    return {"messages": tally["emails"] + tally["held_bookings"],
             "model_calls": tally["model_calls"],
             "sends": sum(1 for c in calls if c.get("call") == "send"),
             "errors": sum(1 for l in lines if l["kind"] == "error"),

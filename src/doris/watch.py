@@ -481,7 +481,8 @@ def _cost(source, lines, model_calls):
             unread.append(str(_int(line.get("seq"))))
         else:
             total += cost
-    note = _s(model_calls, "model call") + "."
+    # the keyword stand-in read the mail: "stand-in calls", as the run's closing line and the story say
+    note = _s(model_calls, "stand-in call" if source == "stub" else "model call") + "."
     if unread:
         note += (" The cost on line %s can't be read." % unread[0] if len(unread) == 1 else
                  " The costs on lines %s can't be read." % ", ".join(unread))

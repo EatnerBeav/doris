@@ -9,7 +9,8 @@ every one of them. The rules, each read from a receipt line and nothing else:
 
 - A message is a distinct subject (the sender's Message-ID) that was observed. The same message
   delivered again is a repeat (its closing line's why code is screen.duplicate): counted as a repeat,
-  never as a second message, and it never replaces the outcome the message itself reached.
+  never as a second message, and it never replaces the outcome the message itself reached. A repeat is
+  one delivered copy (the server_id on its observed line), however many times a restart reads it again.
 - Held means it waits on the owner: any closing line of kind "held", or with an outcome "hold:...".
   Once held, a message stays held, whatever a later line says. A check of one of her own bookings that
   was held (the owner removed the event by hand) is counted in "held" too, and apart in "held_bookings":
@@ -49,8 +50,14 @@ def _starts(line):
     return line.get("kind") == "observed" and _payload(line).get("step") == "start"
 
 
-def _closes(line):
+def closes(line):
+    """True for a closing line: the one that says how a message, or a repeat of it, ended."""
     return line.get("kind") in ("decided", "held") and "outcome" in _payload(line)
+
+
+def repeats(line):
+    """True for the closing line of a repeat: the same message delivered again."""
+    return closes(line) and _code(line) == DUPLICATE
 
 
 def holds(line):
@@ -59,25 +66,29 @@ def holds(line):
 
 
 def _read(lines):
-    """subject -> {seen, repeats, closed, held, booking}, in the order first seen."""
+    """subject -> {seen, repeats, copies, closed, held, booking}, in the order first seen."""
     found = {}
     for at, line in enumerate(lines):
         if not isinstance(line, dict) or _starts(line):
             continue
         observed = line.get("kind") == "observed"
-        if not (observed or _closes(line)):
+        if not (observed or closes(line)):
             continue
         subject = line.get("subject")
         if not isinstance(subject, str) or not subject:
             if observed:
                 continue
             subject = ("", at)          # a closing line that names no message is one message of its own
-        m = found.setdefault(subject, {"seen": 0, "repeats": 0, "closed": False, "held": False,
+        m = found.setdefault(subject, {"seen": 0, "repeats": 0, "copies": set(), "last": None, "closed": False,
+                                       "held": False,
                                        "booking": observed and _payload(line).get("step") == "booking_check"})
         if observed:
             m["seen"] += 1
+            copy = _payload(line).get("server_id")
+            m["last"] = copy if isinstance(copy, str) and copy else ("", at)
         elif _code(line) == DUPLICATE:
-            m["repeats"] += 1
+            m["repeats"] += 1               # closing lines, for _status; copies are what tally states
+            m["copies"].add(m["last"] if m["last"] is not None else ("", at))
         else:
             m["closed"] = True
             m["held"] = m["held"] or holds(line)
@@ -109,7 +120,7 @@ def tally(lines):
     lines = [l for l in lines if isinstance(l, dict)]
     found = _read(lines)
     out = {"emails": 0, HANDLED: 0, HELD: 0, "held_bookings": 0, UNFINISHED: 0,
-           "repeats": sum(m["repeats"] for m in found.values()),
+           "repeats": sum(len(m["copies"]) for m in found.values()),
            "human_approvals": 0, "model_calls": 0, "model_unanswered": 0, "steps": len(lines)}
     for m in found.values():
         status = _status(m)
