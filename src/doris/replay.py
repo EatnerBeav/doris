@@ -43,7 +43,7 @@ import os
 import re
 import sys
 
-from . import netguard, paths, receipts, templates
+from . import counts as counts_mod, netguard, paths, receipts, templates
 from .why import FOLLOW_UP_WORDS, gone_notice
 
 EXIT_OK, EXIT_BROKEN, EXIT_USAGE = 0, 1, 2
@@ -411,18 +411,14 @@ def _manifest(path, lines):
 
 def _counted(lines):
     """The counts a live trace's manifest holds, counted from the lines as its writer counts them
-    (livetrace.counts and loop.count_outcomes), without loading either."""
+    (livetrace.counts): handled, held, human approvals and model calls by counts.tally, the one count
+    every screen states."""
     calls = [_payload(l).get("call") for l in lines if l.get("kind") == "called"]
-    out = {"messages": sum(1 for l in lines if l.get("kind") == "observed" and _payload(l).get("step") != "start"),
-           "model_calls": calls.count("model"), "sends": calls.count("send"),
-           "errors": sum(1 for l in lines if l.get("kind") == "error"), "handled": 0, "held": 0, "human_approvals": 0}
-    for line in lines:
-        p = _payload(line)
-        if line.get("kind") == "approved" or p.get("human_approval") is True:
-            out["human_approvals"] += 1
-        if line.get("kind") in ("decided", "held") and "outcome" in p:
-            out["held" if str(p["outcome"]).startswith("hold:") else "handled"] += 1
-    return out
+    tally = counts_mod.tally(lines)
+    return {"messages": tally["emails"] + tally["held_bookings"], "model_calls": tally["model_calls"],
+            "sends": calls.count("send"),
+            "errors": sum(1 for l in lines if l.get("kind") == "error"), "handled": tally["handled"],
+            "held": tally["held"], "human_approvals": tally["human_approvals"]}
 
 
 def _source_words(source, model):

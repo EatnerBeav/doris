@@ -25,7 +25,7 @@ import shutil
 import sys
 import textwrap
 
-from . import digest, holds, paths, receipts, replay, templates, why as why_mod
+from . import counts, digest, holds, paths, receipts, replay, templates, why as why_mod
 
 OWNER = "Shane"                 # as every template names him
 MAX_THREADS = 25                # a long live run has many; the rest are counted and pointed to replay
@@ -37,6 +37,8 @@ BOOKING = "booking:"                             # the subject of a check of one
 SENSITIVE = "(sensitive mail, unread)"           # as the loop's own line shows it
 MAX_COST = 1e6                                   # a recorded cost past this is no cost the story adds up
 MAX_MINUTES = 24 * 60
+STAGED_TIMEOUTS = ("timeout-once", "timeout-twice")     # the sandbox's staged faults, by the names an email's
+STAGED_COLLISION = "lands-between"                      # observed line gives them (payload simulated.fault)
 # S1 phrases that point at the notice's own layout, said here as the story shows it
 STORY_REASONS = {"hold.remove_failed": "I couldn't remove my booking after a clash; both events are on the calendar"}
 _TS = "%Y-%m-%dT%H:%M:%SZ"
@@ -129,6 +131,9 @@ class _Message:
         self.notices = []
         self.failed = []         # error words of calendar calls that came back failed
         self.booking = False     # a check of one of her bookings (ruling 17), not an email
+        self.staged = ""         # the sandbox's staged fault this email carried, as its observed line names it
+        self.named_by = None     # the line its name was read from
+        self.seen = []           # its observed lines, less those of a repeat (a copy may carry another name)
         self.addr = ""           # the sender's address, lower case, to end their offers on an opt-out
 
 
@@ -162,7 +167,7 @@ def build(lines):
     messages, threads = {}, []          # subject -> _Message; thread keys in the order first seen
     by_thread = {}
     bookings = {}                       # booking ID -> facts, in the order first written
-    model_calls, cost, checks, blocked, approvals = 0, 0.0, 0, 0, 0
+    cost, checks, blocked = 0.0, 0, 0
     digests, halted, summary, stamps = [], None, None, []
     stops = []                          # (halted line, her last step's time before it), for stops resumed after
     after = None                        # her last step's time, on the day's clock
@@ -189,7 +194,7 @@ def build(lines):
                 elif who == UNREADABLE:     # her line names no one: say whose it is as plainly as she can
                     who = "(one of her bookings)"
             m = messages[subject] = _Message(subject, who, thread)
-            m.booking = check
+            m.booking, m.named_by = check, line
             addr = p.get("from_addr")
             m.addr = addr.strip().lower() if isinstance(addr, str) else ""
             if thread not in by_thread:
@@ -207,10 +212,12 @@ def build(lines):
             stamps.append(t)
             if kind != "halted":
                 last = t
-        if p.get("human_approval") is True or kind == "approved":
-            approvals += 1
         if kind == "observed" and p.get("step") != "start" and subject:
-            message(subject, line)
+            m = message(subject, line)
+            m.seen.append(line)
+            fault = p["simulated"].get("fault") if isinstance(p.get("simulated"), dict) else None
+            if isinstance(fault, str) and fault:
+                m.staged = fault
         elif kind == "called":
             call = p.get("call")
             res = _payload(results.get((runs, line.get("seq")), {}))
@@ -219,7 +226,6 @@ def build(lines):
                 if not inbox_failed and _int(res.get("count")) is not None:
                     inbox = res["count"]
             if call == "model":
-                model_calls += 1
                 c = res.get("cost_usd")
                 if isinstance(c, (int, float)) and not isinstance(c, bool) and 0 < c < MAX_COST:
                     cost += c
@@ -254,20 +260,26 @@ def build(lines):
             checks += 1
             if p.get("passed") is not True:
                 blocked += 1
-        elif kind == "decided" and p.get("step") == "nudge":
-            sender, name = p.get("sender"), p.get("from_name")
-            nudging = {"thread": p.get("thread") if isinstance(p.get("thread"), str) else None,
-                       "sender": sender.strip().lower() if isinstance(sender, str) else "",
-                       "name": holds.sender_name(name if isinstance(name, str) else "",
-                                                 sender if isinstance(sender, str) else ""), "found": None}
-        elif kind in ("decided", "held") and "outcome" in p and subject:
+        elif counts.closes(line) and subject:           # counts' own test, so the two never part ways
             m = message(subject, line)
+            if counts.repeats(line):                    # the same message delivered again: no outcome of its
+                if m.seen:                              # own, and the line that observed it was the copy's
+                    m.seen.pop()
+                continue
+            if m.close is not None and counts.holds(m.close):
+                continue                                # once held it stays the owner's (counts.sort)
             m.close = line
             _offer_state(offers, m)
             booked = p.get("outcome") == "book" or (p.get("outcome") == "move" and p.get("template") == "T5")
             if booked and isinstance(p.get("booking_id"), str):     # a move to one clear time books it (ruling 7)
                 b = _booking(bookings, p["booking_id"], subject)
                 b["written"] = b["booked"] = True
+        elif kind == "decided" and p.get("step") == "nudge":
+            sender, name = p.get("sender"), p.get("from_name")
+            nudging = {"thread": p.get("thread") if isinstance(p.get("thread"), str) else None,
+                       "sender": sender.strip().lower() if isinstance(sender, str) else "",
+                       "name": holds.sender_name(name if isinstance(name, str) else "",
+                                                 sender if isinstance(sender, str) else ""), "found": None}
         elif kind == "halted":
             halted, after = line, last
         elif _starts(line) and halted is not None:       # a start after the stop: resumed, so not the end
@@ -276,6 +288,19 @@ def build(lines):
         elif kind == "summary":
             summary = line
 
+    # the counts every screen states (counts.py): a repeat with no outcome of its own is no message
+    status, tally = counts.sort(lines), counts.tally(lines)
+    messages = dict((subject, m) for subject, m in messages.items() if subject in status or m.booking)
+    for key in list(threads):
+        by_thread[key] = [m for m in by_thread[key] if m.subject in messages]
+        if not by_thread[key]:
+            threads.remove(key)
+    model_calls, approvals = tally["model_calls"], tally["human_approvals"]
+    for m in messages.values():         # named by its own line: a copy delivered first may carry another name
+        if not m.booking and m.seen and m.seen[0] is not m.named_by:
+            own = _payload(m.seen[0])
+            m.who, addr = _who(own), own.get("from_addr")
+            m.addr = addr.strip().lower() if isinstance(addr, str) else ""
     for m in messages.values():
         if _code(m.close) == "screen.sensitive_skip":
             m.who = SENSITIVE
@@ -285,9 +310,9 @@ def build(lines):
 
     # the counts: emails, then her bookings' checks that were held apart
     emails = [m for m in messages.values() if not m.booking]
-    held_all = [m for m in messages.values() if m.close is not None and m.close.get("kind") == "held"]
+    held_all = [m for m in messages.values() if status.get(m.subject) == counts.HELD]
     held = [m for m in held_all if not m.booking]
-    closed = [m for m in emails if m.close is not None and m.close.get("kind") == "decided"]
+    closed = [m for m in emails if status.get(m.subject) == counts.HANDLED]
     gone = sum(1 for m in held_all if m.booking and _code(m.close) == "hold.owner_removed")
     checks_held = len(held_all) - len(held) - gone
     answered = noreply = unconfirmed = 0
@@ -305,19 +330,23 @@ def build(lines):
     standing = [(bid, b) for bid, b in bookings.items() if b["written"] and not b["removed"]
                 and (b["there"] is True or (b["booked"] and b["there"] is None))]
     handled = "%d handled by her (%d answered, %d needed no reply%s)" % (
-        len(closed), answered, noreply, ", %d closed without a confirmed reply" % unconfirmed if unconfirmed else "")
-    unfinished = len(emails) - len(closed) - len(held)
+        tally["handled"], answered, noreply,
+        ", %d closed without a confirmed reply" % unconfirmed if unconfirmed else "")
+    unfinished = tally["unfinished"]
     approved = _plural(approvals, "human approval")
     for n in nudges:                    # named as the day names them, where it does
         known = by_thread.get(n["thread"]) or [m for m in emails if n["sender"] and m.addr == n["sender"]]
         if known and known[0].who != UNREADABLE:
             n["name"] = known[0].who
-    also = ((" %s he removed by hand %s held for him." % (_plural(gone, "booking"), "is" if gone == 1 else "are")
-             if gone else "") + (" %s of her bookings held for him." % _plural(checks_held, "check")
-                                 if checks_held else "") + _nudge_words(nudges))
-    if emails:
+    repeats = tally["repeats"]          # the same message delivered again: said once, counted nowhere else
+    also = ((" %s of mail she already had %s dropped." % (_plural(repeats, "repeat"), "was" if repeats == 1 else "were")
+             if repeats else "")
+            + (" %s he removed by hand %s held for him." % (_plural(gone, "booking"), "is" if gone == 1 else "are")
+               if gone else "") + (" %s of her bookings held for him." % _plural(checks_held, "check")
+                                   if checks_held else "") + _nudge_words(nudges))
+    if tally["emails"]:
         headline = "%s came in: %s, %d held for %s%s. %s on his calendar.%s %s." % (
-            _plural(len(emails), "email"), handled, len(held), OWNER,
+            _plural(tally["emails"], "email"), handled, tally["held"] - tally["held_bookings"], OWNER,
             ", %d not finished" % unfinished if unfinished else "", _plural(len(standing), "meeting"), also, approved)
     elif inbox:
         headline = "No new mail: the inbox held %s, none of them new to her.%s %s." % (
@@ -405,8 +434,8 @@ def build(lines):
         ds = _payload(line).get("slots")
         ds = ds if isinstance(ds, dict) else {}
         t = _time(line.get("ts"))
-        counts = [_int(ds.get(k)) for k in ("handled", "held", "approvals")]
-        said = ("\"Handled %d, held %d, human approvals %d.\"" % tuple(counts) if None not in counts
+        stated = [_int(ds.get(k)) for k in ("handled", "held", "approvals")]
+        said = ("\"Handled %d, held %d, human approvals %d.\"" % tuple(stated) if None not in stated
                 else "its counts are not recorded")
         digest_line = "Digest to %s%s: %s %s" % (
             OWNER, " at %s" % when(t) if t else "", said,
@@ -417,7 +446,8 @@ def build(lines):
 
     # cost, gate, halt
     cost_words = "none (stub)" if source == "stub" else "$%.4f%s" % (cost, " (recorded)" if source == "replayed" else "")
-    cost_line = "Model calls %d, cost %s." % (model_calls, cost_words)
+    # the run's own closing line says "Stand-in calls" when the keyword stand-in read the mail: so does this
+    cost_line = "%s calls %d, cost %s." % ("Stand-in" if source == "stub" else "Model", model_calls, cost_words)
     gate = "The gate ran %s, once before each send or calendar write; %d blocked." % (_plural(checks, "time"),
                                                                                      blocked)
     said = [_stop_words(line, at, when, mode) for line, at in stops]
@@ -552,7 +582,7 @@ def _told(m, booked):
                 "policy.pick_plus_question": "Picked %s: booked; their question is on the digest",
                 "policy.resume_booking": "Booked %s, finished after a restart"}.get(code, "Booked %s") % at
         if p.get("retried") is True and m.failed:
-            head += " (%s)" % _retried(m.failed)
+            head += " (%s)" % _retried(m.failed, m.staged)
         return head, True
     if outcome in ("offer", "reoffer"):
         n = _plural(times, "time")
@@ -563,7 +593,8 @@ def _told(m, booked):
             return "%s %s: offered %s" % (what, OFFER_RULES.get(_rule(m.close), "not bookable"),
                                           _plural(times, "other time")), booked
         if code == "policy.collision_reoffer":
-            what = "Asked for %s; another" % _full(asked) if asked else "Another"
+            other = "a staged" if m.staged == STAGED_COLLISION else "another"
+            what = "Asked for %s; %s" % (_full(asked), other) if asked else other[0].upper() + other[1:]
             return "%s event landed while she booked it, so she removed hers and offered %s" % (
                 what, _plural(times, "other time")), booked
         if code == "policy.stale_pick_reoffer":
@@ -599,11 +630,12 @@ def _told(m, booked):
     return _why_text(m.close) or outcome or "Closed", booked
 
 
-def _retried(errors):
+def _retried(errors, staged=""):
+    """What failed and that she retried; a failure the sandbox staged on this email is called staged."""
     n = len(errors)
     times = "once" if n == 1 else "twice" if n == 2 else "%d times" % n
     if all(e == "timeout" for e in errors):
-        return "the calendar timed out %s; she retried" % times
+        return "the calendar timed out %s%s; she retried" % (times, ", staged" if staged in STAGED_TIMEOUTS else "")
     return "a calendar call failed %s; she retried" % times
 
 
@@ -685,7 +717,7 @@ def _table(rows, widths, width):
     return out
 
 
-def _width():
+def terminal_width():
     """The terminal's width (72 to 120 columns), or WIDTH when the output is not a terminal."""
     try:
         if sys.stdout is not None and sys.stdout.isatty():
@@ -698,7 +730,7 @@ def _width():
 def render(story, width=None):
     """The story as terminal lines, every value escaped (replay.shown), so a name can't move the cursor
     or start a line of its own, and wrapped at width (the terminal's, by default)."""
-    width = width or _width()
+    width = width or terminal_width()
 
     def para(text, indent=0):
         return _wrap(_shown(text), width, indent)
@@ -809,7 +841,7 @@ def lines(receipts_path, width=None):
     (a stop does not end a day; a finished run does). No receipt file (a start refused before her first
     line), no lines. A chain that does not verify gets one line naming where it breaks, and no story:
     nothing past a break can be trusted."""
-    width = width or _width()
+    width = width or terminal_width()
     try:
         good, torn, result = _read(receipts_path)
     except FileNotFoundError:
@@ -840,6 +872,9 @@ def lines(receipts_path, width=None):
     else:
         said = "Receipts: %d lines in %d runs, each chain verified%s." % (
             len(day), len(earlier) + 1, "; a run's last line was cut short" if cut else "")
+    waited = counts.tally(day)
+    said += " %d step%s, %d waited on a human." % (waited["steps"], "" if waited["steps"] == 1 else "s",
+                                                  waited["human_approvals"])
     out += _wrap(said, width)
     if s["mode"] == "sandbox":
         out += _wrap("See for yourself: her sent mail in sandbox/outbox/, her bookings in sandbox/calendar/, "
