@@ -15,8 +15,12 @@ class Receipts(object):
         self.lines = []
 
     def add(self, kind, subject, payload=None, code=None, ts="2026-12-01T16:00:00Z", **slots):
+        payload = dict(payload or {})
+        if kind in ("decided", "held") and code and "step" not in payload:
+            # a closing line, as the loop writes one: it says how the message ended (counts.py reads that)
+            payload.setdefault("outcome", "hold:" + code.split(".", 1)[-1] if kind == "held" else "closed")
         line = {"ts": ts, "run_id": "r", "mode": "sandbox", "seq": len(self.lines) + 1, "kind": kind,
-                "subject": subject, "payload": payload or {}, "prev": "x", "hash": "y"}
+                "subject": subject, "payload": payload, "prev": "x", "hash": "y"}
         if code:
             line["why"] = why.why(code, **slots)
         self.lines.append(line)
@@ -71,6 +75,7 @@ def demo_day():
     r.observed("13a", "dana@fernhill.example", "Dana Okafor", "t-dana")
     r.observed("13b", "dana@fernhill.example", "Dana Okafor", "t-dana")
     r.add("decided", "13b", {"dropped": 1}, "screen.stop", n=1)
+    r.add("decided", "13a", {}, "screen.silenced_sender")      # the pick her stop dropped, filed with no reply
     return r
 
 
@@ -522,13 +527,44 @@ class BuildTest(unittest.TestCase):
 
     def test_a_model_call_with_no_result_costs_nothing_yet(self):
         r = Receipts()
-        r.add("called", "1", {"call": "model", "target": "m"})
+        r.add("called", "1", {"call": "model", "target": "m", "source": "live"})
         s = digest.build(r.lines, NOW)
         self.assertEqual((s["model_calls"], s["cost_usd"]), (1, 0.0))
 
+    def test_a_replayed_call_is_a_model_call_once_its_answer_came_back(self):
+        # counts.tally: a live call counts answered or not; a replayed one with no recorded answer never ran
+        r = Receipts()
+        r.add("called", "1", {"call": "model", "target": "m", "source": "replayed"})
+        self.assertEqual(digest.build(r.lines, NOW)["model_calls"], 0)
+        seq = r.add("called", "2", {"call": "model", "target": "m", "source": "replayed"})
+        r.add("result", "2", {"call_seq": seq, "ok": False, "error": "no recorded answer for this request"})
+        self.assertEqual(digest.build(r.lines, NOW)["model_calls"], 0)
+        seq = r.add("called", "3", {"call": "model", "target": "m", "source": "replayed"})
+        r.add("result", "3", {"call_seq": seq, "ok": True, "cost_usd": 0.003})
+        self.assertEqual(digest.build(r.lines, NOW)["model_calls"], 1)
+
     def test_partial_lines_do_not_crash(self):
         s = digest.build([{"kind": "observed"}, {"kind": "held", "subject": "k", "why": None}, {}], NOW)
+        self.assertEqual(s["held"], 0)      # a held line that says no outcome closes nothing (counts.closes)
+        s = digest.build([{"kind": "held", "subject": "k", "payload": {"outcome": "hold:money"}, "why": None}], NOW)
         self.assertEqual(s["held"], 1)
+
+    def test_the_same_message_delivered_again_is_not_a_second_one(self):
+        r = demo_day()
+        before = digest.build(r.lines, NOW)
+        for key, addr, name in (("11", "elena@harborline.example", "Elena Voss"),
+                                ("1", "priya@northwind.example", "Priya Raman")):
+            r.observed(key, addr, name)
+            r.add("decided", key, {"outcome": "skip"}, "screen.duplicate")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual((s["handled"], s["held"], s["approvals"]), (13, 2, 0))
+        self.assertEqual(s["holds"], before["holds"])
+
+    def test_a_human_approval_is_counted_by_its_kind_or_its_payload(self):
+        r = demo_day()
+        r.add("approved", "1")
+        r.add("decided", "1", {"step": "x", "human_approval": True})
+        self.assertEqual(digest.build(r.lines, NOW)["approvals"], 2)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ import urllib.parse
 from dataclasses import dataclass, replace
 from typing import Callable, List, Optional
 
-from . import caps, compose, digest, gate, holds, ics, mail, netguard, parser, paths, policy, receipts
+from . import caps, compose, counts, digest, gate, holds, ics, mail, netguard, parser, paths, policy, receipts
 from . import screens, sentrecord, slots, supervisor, templates, zones
 from . import ledger as ledger_mod
 from . import model as model_mod
@@ -355,18 +355,10 @@ def _plural(n, word):
 
 
 def count_outcomes(lines):
-    """handled + held = every message that reached its closing line; approvals are counted, never assumed."""
-    handled = held = approvals = 0
-    for line in lines:
-        p = line.get("payload") or {}
-        if line.get("kind") == "approved" or p.get("human_approval") is True:
-            approvals += 1
-        if line.get("kind") in ("decided", "held") and "outcome" in p:
-            if str(p["outcome"]).startswith("hold:"):
-                held += 1
-            else:
-                handled += 1
-    return {"handled": handled, "held": held, "human_approvals": approvals}
+    """Handled, held and human approvals, as every screen states them (counts.tally): a message is counted
+    once, by the outcome it reached; a repeat of it is not a message; approvals are counted, never assumed."""
+    t = counts.tally(lines)
+    return {"handled": t["handled"], "held": t["held"], "human_approvals": t["human_approvals"]}
 
 
 def read_clock(root):
@@ -818,8 +810,9 @@ class _Run:
     def finish(self):
         s = self.summary
         lines = receipts.read_lines(self.receipts_path)
-        c = count_outcomes(lines)
+        c = counts.tally(lines)             # the one count: the story, the digest and the watch page read it too
         s.handled, s.held, s.human_approvals = c["handled"], c["held"], c["human_approvals"]
+        s.model_calls = c["model_calls"]    # a replayed call with no recorded answer never ran: not a call
         s.errors = sum(1 for line in lines if line.get("kind") == "error")
         s.quarantined = sum(1 for line in lines if line.get("kind") == "decided"
                             and (line.get("payload") or {}).get("outcome") == "quarantine")

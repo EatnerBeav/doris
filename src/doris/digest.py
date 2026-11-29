@@ -6,8 +6,9 @@ receipts.verify for them; an unknown verify result reads "no".
 
 What it reads from each line (the loop writes these):
 - `observed`, one per inbound message: `subject` = the message key; payload `from_addr`,
-  `from_name`, `thread`. The ratio counts distinct observed subjects: held ones are held,
-  every other one is handled.
+  `from_name`, `thread`. The ratio (handled, held, human approvals) and the model calls are
+  counts.tally's, the one count every screen states: a message once, by the outcome it reached; the
+  same message delivered again is not a second one; once held it stays held.
 - `held`: `subject` = the message key, why.code = hold.<reason>, `ts` = when the notice went.
 - any line's why.code: screen.quarantine, screen.stop / policy.suppress_opt_out (payload
   `dropped`: a count or a list), screen.sensitive_skip, screen.not_addressed,
@@ -16,7 +17,6 @@ What it reads from each line (the loop writes these):
   observed line's thread).
 - `called` with payload call == "model", and the `result` whose payload `call_seq` names it
   (payload `cost_usd`).
-- any payload with `human_approval: true` counts as a human approval (there are none in Doris).
 - `error` with payload step == "fetch": one failed inbox read (decision 89: a run until stopped
   keeps trying, one error line a try).
 - `decided` with payload step == "follow_up" (brief 6.2): action "file_follow_up" with new true is
@@ -42,7 +42,7 @@ Whatever a line holds, every piece of text in the slots passes the gate's own sc
 
 import datetime as _dt
 
-from . import holds
+from . import counts, holds
 from .shapes import UTC
 
 OFFER_CODES = frozenset({
@@ -127,15 +127,15 @@ def _sendable(value):
 
 def build(receipt_lines, now, verified=None):
     """S2 slots counted from receipts: handled, held, human approvals and the listed lines."""
+    receipt_lines = list(receipt_lines)
     from . import templates   # same owner; imported here so a broken template page never breaks counting
     slots = templates.empty_digest(now)
     senders = {}     # message key -> (address, name)
     threads = {}     # message key -> thread key
-    observed, held = [], []
+    held = []
     offers = {}      # thread -> (address, name) while an offer is open, in the order offered
     model_seqs = set()
     cost = 0.0
-    calls = 0
     quarantined, not_addressed = set(), set()
     opted = {}       # sender address as written -> queued requests dropped, in the order they opted out
     read_failures = 0
@@ -167,16 +167,12 @@ def build(receipt_lines, now, verified=None):
             continue
         last = line
         kind, subject, p, code = line.get("kind"), line.get("subject"), _payload(line), _code(line)
-        if p.get("human_approval") is True:
-            slots["approvals"] += 1
         if kind == "observed" and subject:
-            _add_once(observed, subject)
             if p.get("from_addr") or p.get("from_name"):
                 senders[subject] = (p.get("from_addr") or "", p.get("from_name") or "")
             if p.get("thread"):
                 threads[subject] = p["thread"]
         if kind == "called" and p.get("call") == "model":
-            calls += 1
             model_seqs.add(line.get("seq"))
         bid = p.get("target") if kind == "called" and isinstance(p.get("target"), str) else None
         if bid and p.get("call") == "calendar_create":
@@ -258,8 +254,9 @@ def build(receipt_lines, now, verified=None):
                 slots["also_asked"].append((name, q))
 
     slots["opted_out"] = [(holds.shown_address(a), k) for a, k in opted.items()]
-    slots["held"] = len(held)
-    slots["handled"] = len([k for k in observed if k not in held])
+    # the ratio is the one count every screen states (counts.py): a message once, by the outcome it reached
+    tally = counts.tally(receipt_lines)
+    slots["held"], slots["handled"], slots["approvals"] = tally["held"], tally["handled"], tally["human_approvals"]
     slots["offered_to"] = []
     for addr, name in offers.values():
         _add_once(slots["offered_to"], name)
@@ -285,7 +282,7 @@ def build(receipt_lines, now, verified=None):
     slots["quarantined"] = len(quarantined)
     slots["not_addressed"] = len(not_addressed)
     slots["read_failures"] = read_failures
-    slots["model_calls"] = calls
+    slots["model_calls"] = tally["model_calls"]
     slots["cost_usd"] = round(cost, 6)
     slots["verified"] = verified is True
     return _sendable(slots)
