@@ -119,13 +119,27 @@ def measured_cost(lines):
     return round(total, 6)
 
 
+def messages_read(lines):
+    """The emails she opened. One a short outage left unread (a `decided` line, step wait) is opened
+    again at a later pass: still one message, however many times it is read."""
+    n, waiting = 0, set()
+    for line in lines:
+        p = line.get("payload") if isinstance(line.get("payload"), dict) else {}
+        if line.get("kind") == "observed" and p.get("step") != "start":
+            if line.get("subject") in waiting:
+                waiting.discard(line.get("subject"))
+            else:
+                n += 1
+        elif line.get("kind") == "decided" and p.get("step") == "wait":
+            waiting.add(line.get("subject"))
+    return n
+
+
 def counts(lines):
     """What the run did, counted from its receipts."""
     from .loop import count_outcomes
     calls = list(_calls(lines).values())
-    # an email a short outage left unread is read again at her next pass: one message, however many reads
-    waits = sum(1 for l in lines if l["kind"] == "decided" and l["payload"].get("step") == "wait")
-    out = {"messages": sum(1 for l in lines if l["kind"] == "observed" and l["payload"].get("step") != "start") - waits,
+    out = {"messages": messages_read(lines),
            "model_calls": sum(1 for c in calls if c.get("call") == "model"),
            "sends": sum(1 for c in calls if c.get("call") == "send"),
            "errors": sum(1 for l in lines if l["kind"] == "error")}

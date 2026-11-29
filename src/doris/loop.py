@@ -534,6 +534,8 @@ class _Run:
         self.batch_keys = set()
         self.read_failures = 0              # a run until stopped: her failed inbox reads in a row (pass_every_s)
         self.unread = {}                    # a short outage: the emails it left unread, and for how many passes
+        self.behind = []                    # the emails of this pass after the one in hand, oldest first
+        self.closed_ids = set()             # server IDs of the mail this run closed: never opened again in it
         self.bookings_checked = False       # ruling 17 ran in this cycle (once a cycle)
         self.unread_bookings = set()        # booking IDs her check could not read, said once a run
         self.nudge_said = {}                # follow-up id -> why its nudge waits, said once a run
@@ -898,8 +900,9 @@ class _Run:
     def is_new(self, item):
         if not self.ledger.server_id_seen(item.server_id):
             return True
-        if not self.redo:
-            return False
+        if not self.redo or item.server_id in self.closed_ids:
+            return False                    # read to its closing line by this run: a second copy of a
+                                            # waiting email (the same Message-ID) is not closed again each pass
         msg, _ = screens.decode(item)
         key = msg.key if msg is not None else mail.raw_key(item.raw)
         return ledger_mod.norm_id(key) in self.redo
@@ -989,12 +992,12 @@ class _Run:
                 self.close(e, "decided", "superseded", why_mod.why("policy.superseded"),
                            superseded_by=newest[(e.thread, e.msg.from_addr)].key)
             else:
+                self.behind = rest[n + 1:]
                 self.handle(e)
                 if e.waits:                 # a short outage: this email and those behind it stay unread
-                    left = rest[n:]
-                    for x in left:
-                        k = ledger_mod.norm_id(x.key)
-                        self.unread[k] = self.unread.get(k, 0) + 1
+                    left = set(ledger_mod.norm_id(x.key) for x in rest[n:])
+                    for k in self.batch_keys - left:
+                        self.unread.pop(k, None)    # closed earlier in this pass: no longer waiting, never read again
                     self.redo -= self.batch_keys
                     self.batch_keys = set()
                     raise _Outage(e.waits, len(left))
@@ -1162,8 +1165,8 @@ class _Run:
         except (Halted, Refused):
             raise
         except _CalendarDown as down:
-            if not e.closed and not e.waits:
-                self.calendar_out(e, down)
+            if not e.closed:
+                self.hold_code(e, down.code)
         except Exception as exc:            # Contract 7: a bug holds this one message, loudly; the run goes on
             self.error(e, "handle", exc)
             if not e.closed:
@@ -1175,9 +1178,10 @@ class _Run:
         """A short outage (locked call 12, decision 154). In a run until stopped, when the model gave no
         answer in a way that can pass (model.last_can_pass) or the calendar did not answer twice, and
         this message has done nothing yet (no hold, no reply, no booking in her ledger, nothing taken
-        off the calendar), it is not held: it stays unread, one `decided` line says so (step wait), and
-        her next pass reads it again. An email left unread caps.OUTAGE_PASSES passes is held as before,
-        and so is every such failure in a finite run (demo, traps), a refused key or request, and any
+        off the calendar), it is not held: it stays unread, one `decided` line says so (step wait, with
+        the emails of this pass left unread behind it), and her next pass reads them again. The pass
+        counts for each of them: an email left unread caps.OUTAGE_PASSES passes is held as before, and
+        so is every such failure in a finite run (demo, traps), a refused key or request, and any
         failure once her ledger holds something the message did. True when she waits."""
         k = ledger_mod.norm_id(e.key)
         waited = self.unread.get(k, 0)
@@ -1188,8 +1192,12 @@ class _Run:
             e.action_id = None                                  # her next pass plans it again
         if e.in_ledger:
             self.ledger.set_message_status(e.key, "fetched")
+        for x in [e] + self.behind:         # the pass counts for each email it leaves unread
+            kx = ledger_mod.norm_id(x.key)
+            self.unread[kx] = self.unread.get(kx, 0) + 1
         self.write("decided", {"step": "wait", "action": "wait", "waits_on": rule, "wait": waited + 1,
-                               "of": caps.OUTAGE_PASSES, "retried": e.retried, "thread": e.thread},
+                               "of": caps.OUTAGE_PASSES, "behind": [x.key for x in self.behind],
+                               "retried": e.retried, "thread": e.thread},
                    subject=e.subject, why=why_mod.why("wait.outage", rule=rule, n=waited + 1, of=caps.OUTAGE_PASSES))
         e.waits = rule
         return True
@@ -2653,6 +2661,7 @@ class _Run:
         payload.update(extra)
         self.write(kind, payload, subject=e.subject, why=why_)
         e.closed = True
+        self.closed_ids.add(e.item.server_id)
         if e.in_ledger:
             self.ledger.set_message_status(e.key, _status_for(outcome), outcome)
         if e.action_id is not None:

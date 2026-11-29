@@ -309,6 +309,11 @@ class _Trace:
         return [s for s in sorted(k for k in self.called if _is_int(k) and k < seq) if s not in self.results]
 
 
+def _left_unread(group):
+    """The block's last line left its email unread (a short outage): her next read of it is the same message."""
+    return bool(group) and group[-1].get("kind") == "decided" and _payload(group[-1]).get("step") == "wait"
+
+
 def render(lines, path, label=None, message=None):
     """The replay of one receipt file; with message, only that message's block (None if it is not here)."""
     t = _Trace(lines)
@@ -319,9 +324,10 @@ def render(lines, path, label=None, message=None):
             run_lines.append(line)
             continue
         at = latest_block.get(subject)
-        if at is None or (line.get("kind") == "observed" and
+        if at is None or (line.get("kind") == "observed" and not _left_unread(blocks[at][1]) and
                           any(l.get("kind") == "observed" for l in blocks[at][1])):
-            blocks.append((subject, []))      # a Message-ID seen again (a duplicate) gets a block of its own
+            blocks.append((subject, []))      # a Message-ID seen again (a duplicate) gets a block of its own;
+                                              # one read again after a short outage goes on in its block
             at = latest_block[subject] = len(blocks) - 1
         blocks[at][1].append(line)
 
@@ -409,13 +415,27 @@ def _manifest(path, lines):
     return "Manifest: agrees with the receipts (%s)%s." % ("; ".join(agree), tail)
 
 
+def _messages_read(lines):
+    """livetrace.messages_read, without loading it: an email read again after a short outage left it
+    unread is one message."""
+    n, waiting = 0, set()
+    for line in lines:
+        p = _payload(line)
+        if line.get("kind") == "observed" and p.get("step") != "start":
+            if line.get("subject") in waiting:
+                waiting.discard(line.get("subject"))
+            else:
+                n += 1
+        elif line.get("kind") == "decided" and p.get("step") == "wait":
+            waiting.add(line.get("subject"))
+    return n
+
+
 def _counted(lines):
     """The counts a live trace's manifest holds, counted from the lines as its writer counts them
     (livetrace.counts and loop.count_outcomes), without loading either."""
     calls = [_payload(l).get("call") for l in lines if l.get("kind") == "called"]
-    waits = sum(1 for l in lines if l.get("kind") == "decided" and _payload(l).get("step") == "wait")
-    out = {"messages": sum(1 for l in lines if l.get("kind") == "observed"
-                           and _payload(l).get("step") != "start") - waits,
+    out = {"messages": _messages_read(lines),
            "model_calls": calls.count("model"), "sends": calls.count("send"),
            "errors": sum(1 for l in lines if l.get("kind") == "error"), "handled": 0, "held": 0, "human_approvals": 0}
     for line in lines:

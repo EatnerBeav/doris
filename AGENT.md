@@ -176,7 +176,7 @@ Comments, tests and these pages cite rules by number: "ruling 8", "locked call 9
 9. Replies go only to the sender, on their thread, with a blind copy to the owner from config; no recipient or attendee ever comes from a message body. Her mail is stamped `Auto-Submitted: auto-replied` (RFC 3834), so other robots don't answer it. Every hard cap lives in one file, `caps.py`, including the model budget that stops the run.
 10. Code appends one fixed signature to everything she sends: "Doris, AI assistant to Shane Bornstein, Hire the Machines. I'm an AI, not a person. Reply "stop" to opt out." (`compose.SIGNATURE`, appended in `compose.py`; G8 checks it byte for byte).
 11. Standard library only: no pip, no framework, no SDK, Python 3.9 or newer. One SQLite file per mode plus the receipt chain. One Claude model at runtime, named above.
-12. Fail closed and loud. With no model answer she holds and sends nothing. In a run left going, a failure that can pass (a timeout, a rate limit, a server error) first leaves the email unread for three passes (`caps.OUTAGE_PASSES`), a receipt each time; a refused key holds at once.
+12. Fail closed and loud. With no model answer she holds and sends nothing. In a run left going, a failure that can pass (a timeout, a rate limit, a server error) first leaves the email unread for three passes (`caps.OUTAGE_PASSES`), with a receipt each pass that names it and the emails left unread behind it; a refused key holds at once.
 
 ### The 18 calendar rulings
 
