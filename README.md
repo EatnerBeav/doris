@@ -55,7 +55,8 @@ The banner on the first line says what read the mail. With no key, she reads the
 | T1 | Booking confirmation, with the `.ics` attached |
 | T2 | An offer of 2 or 3 times, when no single clear time was written |
 | T4 | "Shane isn't available then, but is at any of these" |
-| T18 | A move: her booking cancelled, with fresh times offered |
+| T5 | A move to one clear, available time: the new time booked first, then her old booking removed, both said in one reply with the new `.ics` |
+| T18 | Any other move: her booking cancelled, with fresh times offered |
 | S1 | A hold notice to the owner: the sender's own words, the reason, and a draft |
 | S2 | The daily digest to the owner |
 | G1 to G17 | The gate's checks, run before every send and booking (`src/doris/gate.py`, explained in [SAFETY.md](SAFETY.md)). The end summary's gate count is the number of times the gate ran |
