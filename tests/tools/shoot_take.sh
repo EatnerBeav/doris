@@ -132,6 +132,7 @@ sleep 20
 python3 tests/tools/wolf_sends.py --subject "Pilot question" --body "What would Shane charge for a three-month pilot, and what's included?"
 TZ=America/Los_Angeles date
 EOF
+  say "wolf's sends: $(grep -o 'wolf_sends: [a-z ,]*' "$CLIPS/04-wolf-sends.cast" | tr '\n' ';')"
   MARK=$((SEND + 120))
   wait_until $((MARK + 150))
   n=$(grep -c "wolf.whizz@fastmail.com:" "$LOOP/run.out" 2>/dev/null)
@@ -141,7 +142,7 @@ EOF
     n=$(grep -c "wolf.whizz@fastmail.com:" "$LOOP/run.out" 2>/dev/null)
   fi
   say "her run's lines for wolf: ${n:-0}"; tail -n 6 "$LOOP/run.out" | tee -a "$LOG"
-  MIN=$(( ( $(date +%s) - SEND ) / 60 + 1 ))
+  MIN=$(( ( $(date +%s) - SEND ) / 60 + 2 ))
   scene 05-prospect-mailbox "$KITREPO" <<EOF
 TZ=America/Los_Angeles date
 python3 tests/tools/mail_look.py --who wolf --minutes $MIN
@@ -150,7 +151,7 @@ EOF
 TZ=America/Los_Angeles date
 python3 tests/tools/cal_look.py --day 2026-12-03
 EOF
-  MIN=$(( ( $(date +%s) - SEND ) / 60 + 1 ))
+  MIN=$(( ( $(date +%s) - SEND ) / 60 + 2 ))
   scene 07-doris-mailbox "$KITREPO" <<EOF
 TZ=America/Los_Angeles date
 python3 tests/tools/mail_look.py --who doris --minutes $MIN
