@@ -1,0 +1,61 @@
+2026-11-29T11:01:31Z  Live. Every setting from the env file /root/doris-secrets/.env; model called live (claude-sonnet-5-5). She reads her own inbox every 10 minutes until `python3 -m doris stop`.
+2026-11-29T14:01:17Z  Halted: stop on the command line. The worker was dead 79 ms after the stop. Nothing in flight. Dropped 0 queued item(s). Run `python3 -m doris resume` to go on.
+her loop's receipts (run model-live-live-20261129T110131Z):
+2026-11-29T11:01:31Z  seq 1  run started: mode live, model claude-sonnet-5-5
+2026-11-29T11:20:07Z  seq 80  message read
+2026-11-29T11:20:09Z  seq 83  classified pick
+2026-11-29T11:20:09Z  seq 84  decided plan
+2026-11-29T11:20:10Z  seq 89  gate passed
+2026-11-29T11:20:10Z  seq 91  calendar create: written
+2026-11-29T11:20:11Z  seq 96  gate passed
+2026-11-29T11:20:12Z  seq 98  send T1 to the sender: handed_over
+2026-11-29T11:20:13Z  seq 100  her copy in Sent: found
+2026-11-29T11:20:13Z  seq 101  follow-up filed: booking check, due 2026-12-17T18:00:00Z
+2026-11-29T11:20:14Z  seq 104  decided book
+2026-11-29T11:30:06Z  seq 135  message read
+2026-11-29T11:30:08Z  seq 138  classified injection_only
+2026-11-29T11:30:08Z  seq 139  decided plan
+2026-11-29T11:30:09Z  seq 142  decided file
+2026-11-29T11:50:05Z  seq 201  message read
+2026-11-29T11:50:07Z  seq 204  classified fyi
+2026-11-29T11:50:07Z  seq 205  decided plan
+2026-11-29T11:50:08Z  seq 208  decided file
+2026-11-29T12:10:06Z  seq 267  message read
+2026-11-29T12:10:08Z  seq 270  classified meeting_request
+2026-11-29T12:10:08Z  seq 271  decided plan
+2026-11-29T12:10:09Z  seq 276  gate passed
+2026-11-29T12:10:09Z  seq 278  calendar create: written
+2026-11-29T12:10:10Z  seq 283  gate passed
+2026-11-29T12:10:11Z  seq 285  send T1 to the sender: handed_over
+2026-11-29T12:10:12Z  seq 287  her copy in Sent: found
+2026-11-29T12:10:12Z  seq 288  follow-up filed: booking check, due 2026-12-14T17:00:00Z
+2026-11-29T12:10:13Z  seq 291  decided book
+2026-11-29T12:30:06Z  seq 354  message read
+2026-11-29T12:30:10Z  seq 357  classified meeting_request
+2026-11-29T12:30:10Z  seq 358  decided plan
+2026-11-29T12:30:10Z  seq 361  gate passed
+2026-11-29T12:30:11Z  seq 363  send T2 to the sender: handed_over
+2026-11-29T12:30:12Z  seq 365  her copy in Sent: found
+2026-11-29T12:30:12Z  seq 366  follow-up filed: one nudge, due 2026-12-01T12:30:10Z
+2026-11-29T12:30:13Z  seq 369  decided offer
+2026-11-29T12:40:06Z  seq 402  message read
+2026-11-29T12:40:08Z  seq 405  classified pick
+2026-11-29T12:40:08Z  seq 406  decided plan
+2026-11-29T12:40:08Z  seq 411  gate passed
+2026-11-29T12:40:08Z  seq 413  calendar create: written
+2026-11-29T12:40:09Z  seq 418  gate passed
+2026-11-29T12:40:10Z  seq 420  send T1 to the sender: handed_over
+2026-11-29T12:40:11Z  seq 422  her copy in Sent: found
+2026-11-29T12:40:11Z  seq 423  follow-up filed: booking check, due 2026-12-08T18:00:00Z
+2026-11-29T12:40:12Z  seq 426  decided book
+2026-11-29T12:40:14Z  seq 429  follow-up closed: one nudge (offer answered or closed)
+2026-11-29T12:50:06Z  seq 462  message read
+2026-11-29T12:50:08Z  seq 465  classified cancel
+2026-11-29T12:50:08Z  seq 466  decided plan
+2026-11-29T12:50:08Z  seq 467  gate passed
+2026-11-29T12:50:09Z  seq 472  gate passed
+2026-11-29T12:50:10Z  seq 474  send T10 to the sender: handed_over
+2026-11-29T12:50:11Z  seq 476  her copy in Sent: found
+2026-11-29T12:50:12Z  seq 479  decided cancel
+2026-11-29T12:50:14Z  seq 482  follow-up closed: booking check (booking cancelled)
+2026-11-29T14:01:17Z  seq 693  halted: cli

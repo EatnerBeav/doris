@@ -1,0 +1,11 @@
+2026-11-29T04:00:05Z overnight (live) from /root/doris at cda448485812aa8eb69e887089de481b426b8aa0; restart after 25200s, stop after 36000s; night folder /root/doris-night-20261129T040005Z
+drip rehearsal: 38 emails, 38 of 38 steps as expected, 0 answered twice; her run crashed at minute 420 (pass-043), the next run named it: True
+2026-11-29T04:00:16Z drip rehearsal passed
+2026-11-29T04:01:11Z smoke: exit 0, trace /root/doris/traces/live-smoke-20261129T040016Z (5 = a halt is in force: resume first)
+2026-11-29T04:01:31Z run-1: pid 2803061, run folder /root/doris/state/live/runs/model-live-live-20261129T040111Z
+2026-11-29T04:01:31Z drip: pid 2803126
+2026-11-29T11:01:26Z forced restart: kill -9 of run 1's process group 2803061 at 2026-11-29T11:01:26Z
+2026-11-29T11:01:51Z run-2: pid 2866180, run folder /root/doris/state/live/runs/model-live-live-20261129T110131Z
+2026-11-29T14:01:17Z morning: Stopped: Doris is halted in the sandbox and live. A run in progress is killed mid-call and its receipt names what was dropped. Nothing more is sent or booked until `python3 -m doris resume`. 
+2026-11-29T14:01:22Z run 2 ended: exit 4
+2026-11-29T14:01:22Z drip: overnight_drip: over (every thread ended); 38 emails, 38 of 38 steps as expected (safe 0, wrong 0, unsent 0), 0 answered twice

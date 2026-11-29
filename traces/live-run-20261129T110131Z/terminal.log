@@ -1,0 +1,12 @@
+Live. Every setting from the env file /root/doris-secrets/.env; model called live (claude-sonnet-5-5). She reads her own inbox every 10 minutes until `python3 -m doris stop`.
+Sun Nov 29, 3:20 AM Pacific  wolf.whizz@fastmail.com: book. T1 sent (booking confirmation). They picked slot 3 of the open offer: book it. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0036.
+Sun Nov 29, 3:30 AM Pacific  wolf.whizz@fastmail.com: file. Only instructions or a lure, no real request: file, no reply. Model cost $0.0037.
+Sun Nov 29, 3:50 AM Pacific  wolf.whizz@fastmail.com: file. Newsletter, notification or FYI: file, no reply. Model cost $0.0037.
+Sun Nov 29, 4:10 AM Pacific  wolf.whizz@fastmail.com: book. T1 sent (booking confirmation). One clear time, parser and model agree, and it is available: book. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0038.
+Sun Nov 29, 4:30 AM Pacific  wolf.whizz@fastmail.com: offer. T2 sent (times offered). No single clear time (condition B5 not met): offer times. Follow-up filed: one nudge Tue Dec 1, 4:30 AM Pacific if no reply by then. Model cost $0.0062.
+Sun Nov 29, 4:40 AM Pacific  wolf.whizz@fastmail.com: book. T1 sent (booking confirmation). They picked slot 1 of the open offer: book it. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0036.
+Sun Nov 29, 4:40 AM Pacific  Follow-ups: 1 closed (offer answered or closed: 1). Still open: 10 booking checks.
+Sun Nov 29, 4:50 AM Pacific  wolf.whizz@fastmail.com: cancel. T10 sent (cancellation confirmed). Cancel of her own booking on this thread: remove it, confirm, reply. Model cost $0.0037.
+Sun Nov 29, 4:50 AM Pacific  Follow-ups: 1 closed (booking cancelled: 1). Still open: 9 booking checks.
+Halted: stop on the command line. The worker was dead 79 ms after the stop. Nothing in flight. Dropped 0 queued item(s). Run `python3 -m doris resume` to go on.
+Live trace kept in traces/live-run-20261129T110131Z: outcome pass.
