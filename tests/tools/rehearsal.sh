@@ -214,6 +214,22 @@ print("%d lines; kinds: %s; steps seen: %s; last: seq %d %s at %s" % (
   fi
 }
 
+state() {
+  # look only: what the next run on this server needs to know once finish has run
+  say "doris processes: $(pgrep -af 'doris (run|_worker|watch)' | tr '\n' ';')"
+  say "tmux: $(tmux ls 2>/dev/null | cut -d: -f1 | tr '\n' ' ')"
+  say "checkout: $(git -C "$DORIS" rev-parse --short HEAD), $(git -C "$DORIS" status --porcelain | wc -l) changed or untracked path(s)"
+  git -C "$DORIS" status --porcelain | head -20
+  for m in live sandbox; do
+    if [ -e "$DORIS/state/$m/HALT" ]; then say "halt in force: state/$m/HALT $(head -c 200 "$DORIS/state/$m/HALT" | tr '\n' ' ')"
+    else say "no halt file: state/$m/HALT"; fi
+  done
+  say "live ledger: $(python3 -c 'import sqlite3, sys
+con = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+print("schema", [r[0] for r in con.execute("SELECT version FROM schema_version")])' "$DORIS/state/live/ledger.sqlite" 2>&1)"
+  say "state folder $LOOP: $(ls "$LOOP" | tr '\n' ' ')"
+}
+
 finish() {
   case "${1:-}" in
     staging) WHAT="The staging run before the Sat Nov 28 rehearsal: python3 -m doris run --live on main in tmux doris-live,
@@ -322,6 +338,7 @@ case "${1:-}" in
   start) start ;;
   wolf) wolf ;;
   status) shift; status "${1:-}" ;;
+  state) state ;;
   finish) shift; finish "${1:-}" ;;
-  *) echo "usage: $0 prep | drymigrate | start | status [lines] | finish staging|rehearsal"; exit 2 ;;
+  *) echo "usage: $0 prep | drymigrate | start | wolf | status [lines] | state | finish staging|rehearsal"; exit 2 ;;
 esac
