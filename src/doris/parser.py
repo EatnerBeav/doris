@@ -1864,8 +1864,13 @@ def zone_from_text(text, local_date) -> Optional[str]:
     return None
 
 
+AGREEING_CLASSES = ("meeting_request", "move")     # the classes whose one written time she may book (rulings 2, 7)
+
+
 def model_agrees(parse, answer) -> Tuple[bool, Dict[str, object]]:
-    """B11: the model's date, 24-hour time and zone give the parser's instant. Any doubt is no."""
+    """B11: the model's date, 24-hour time and zone give the parser's instant. Any doubt is no.
+    The model must also have read the mail as a meeting request or as a move of a meeting (ruling
+    7: a move to one clear time books it): policy and the gate then decide what that time is for."""
     detail = {"agree": False, "reason": "no_answer", "model_instant": None,
               "parser_instant": _iso(getattr(parse, "instant_utc", None)) if isinstance(parse, ParseResult) else None}
     try:
@@ -1884,7 +1889,7 @@ def _model_agrees(parse, answer, detail):
     if not isinstance(parse, ParseResult) or parse.verdict != "book" or parse.instant_utc is None:
         detail["reason"] = "parse_not_book"
         return False, detail
-    if answer.cls != "meeting_request":
+    if answer.cls not in AGREEING_CLASSES:
         detail["reason"] = "class"
         return False, detail
     if not isinstance(answer.date, str) or not re.match(r"^\d{4}-\d{2}-\d{2}$", answer.date):

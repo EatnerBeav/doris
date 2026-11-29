@@ -241,7 +241,7 @@ class Demo(Isolated):
         self.assertEqual(code, 0, out)
         (run,) = self.runs()                             # the new day's state holds only its own run
         s = summary_of(os.path.join(run, "receipts.jsonl"))
-        self.assertEqual((s["handled"], s["held"], s["human_approvals"], s["bookings"]), (13, 2, 0, 2))
+        self.assertEqual((s["handled"], s["held"], s["human_approvals"], s["bookings"]), (13, 2, 0, 3))
         self.assertEqual(self.her_outputs(), (sent, booked))      # the same day's sends and bookings, once
         (old,) = self.old_days()
         self.assertTrue(os.path.basename(old).startswith("sandbox-"), old)

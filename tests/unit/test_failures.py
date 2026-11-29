@@ -5,6 +5,7 @@ state, and checks what the prospect, the owner and the calendar end up with.
 """
 
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -14,7 +15,7 @@ from unittest import mock
 
 from doris import __main__ as cli
 from doris import ledger as ledger_mod
-from doris import caps, loop, receipts, supervisor
+from doris import caps, loop, policy, receipts, supervisor
 from tests.unit.test_restart import DORIS, OWNER, Restart, add, edit
 
 PRIYA = "priya@northwind.example"
@@ -79,6 +80,24 @@ class UnexpectedError(Restart):
         self.assertIn("RuntimeError", errors[0]["payload"]["error"])
         self.assertTrue(s.verify_ok)
         self.assertEqual(unprocessed(self.state), [])
+
+    def test_an_action_the_one_list_does_not_name_holds_that_message(self):
+        # policy.ACTIONS is the one list of what a plan may ask the loop for: a plan with any other
+        # action is a bug, held loudly, never closed as if the plan had been carried out
+        real = policy.decide
+
+        def decide(f):
+            plan = real(f)
+            return dataclasses.replace(plan, action="forward") if f.sender == MARCUS else plan
+
+        with mock.patch.object(policy, "decide", decide):
+            s = self.run_once()
+        self.assertEqual(self.templates_sent(PRIYA), ["T1"])
+        self.assertEqual(self.sent(MARCUS), [])
+        self.assertEqual(self.closing(s, "marcus"), ["hold:internal_error"])
+        errors = [l for l in receipts.read_lines(s.receipts_path) if l["kind"] == "error"]
+        self.assertEqual([l["payload"]["step"] for l in errors], ["handle"])
+        self.assertIn("'forward'", errors[0]["payload"]["error"])
 
     def test_a_halt_is_never_swallowed(self):
         def halted(self_, e, f, plan):

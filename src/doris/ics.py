@@ -22,7 +22,7 @@ TITLE = "Call with Shane Bornstein (Hire the Machines)"
 PRODID = "-//Hire the Machines//Doris//EN"
 BOOKING_PREFIX = "doris-"
 STATUSES = ("CONFIRMED", "CANCELLED")
-# PUBLISH: a plain entry the prospect can add, no RSVP. CANCEL: the cancel .ics (T10, T18).
+# PUBLISH: a plain entry the prospect can add, no RSVP (T1, T5). CANCEL: the cancel .ics (T10, T18).
 # None: the calendar write itself (a CalDAV resource carries no METHOD).
 METHODS = ("PUBLISH", "CANCEL")
 MAX_LINE_OCTETS = 75

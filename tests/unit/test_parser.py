@@ -1599,6 +1599,19 @@ class ModelAgreesTest(Base):
                 self.assertFalse(ok)
                 self.assertNotEqual(detail["reason"], "agree")
 
+    def test_a_move_to_the_same_date_time_and_zone_agrees(self):
+        # ruling 7 as amended: a move to one clear time books it, so B11 reads a "move" answer's date,
+        # time and zone as it reads a meeting request's. Every other class still disagrees.
+        r = P("Could we move to December 3 at 10am PT instead?")
+        self.assertEqual(r.verdict, "book")
+        ok, detail = parser.model_agrees(r, answer(cls="move"))
+        self.assertTrue(ok)
+        self.assertEqual((detail["reason"], detail["model_instant"]), ("agree", "2026-12-03T18:00:00Z"))
+        self.assertEqual(parser.model_agrees(r, answer(cls="move", time24="11:00"))[1]["reason"], "time")
+        for cls in ("pick", "yes", "cancel", "decline", "no_thanks", "fyi", "other", "unsure", "opt_out"):
+            with self.subTest(cls=cls):
+                self.assertEqual(parser.model_agrees(r, answer(cls=cls))[1]["reason"], "class")
+
     def test_parse_not_book_never_agrees(self):
         r = P("December 3 at 10am.")
         ok, detail = parser.model_agrees(r, answer())

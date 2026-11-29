@@ -264,7 +264,8 @@ def build(lines):
             m = message(subject, line)
             m.close = line
             _offer_state(offers, m)
-            if p.get("outcome") == "book" and isinstance(p.get("booking_id"), str):
+            booked = p.get("outcome") == "book" or (p.get("outcome") == "move" and p.get("template") == "T5")
+            if booked and isinstance(p.get("booking_id"), str):     # a move to one clear time books it (ruling 7)
                 b = _booking(bookings, p["booking_id"], subject)
                 b["written"] = b["booked"] = True
         elif kind == "halted":
@@ -464,13 +465,15 @@ SHUTS = ("book", "cancel", "suppress")                  # one that ends them (as
 def _offer_state(offers, m):
     p, code = _payload(m.close), _code(m.close)
     outcome = p.get("outcome") if isinstance(p.get("outcome"), str) else ""
-    if outcome in OPENS:
+    moved = outcome == "move" and p.get("template") == "T5"     # ruling 7: the new time is booked, none left open
+    if outcome in OPENS and not moved:
         offers.pop(m.thread, None)
         offers[m.thread] = m
     elif code in digest.STOP_CODES and m.addr:          # an opt-out ends every offer to that sender
         for thread in [t for t, o in offers.items() if o.addr == m.addr or t == m.thread]:
             offers.pop(thread)
-    elif outcome in SHUTS or outcome.startswith("hold:") or code in digest.CLOSE_CODES or code in digest.STOP_CODES:
+    elif (outcome in SHUTS or moved or outcome.startswith("hold:") or code in digest.CLOSE_CODES
+          or code in digest.STOP_CODES):
         offers.pop(m.thread, None)
 
 
@@ -488,7 +491,7 @@ def _booked_slot(m):
     """A booking's start and end from her confirmation's own slots, when no read-back recorded them."""
     for line, _found in m.replies:
         s = _payload(line).get("slots")
-        if isinstance(s, dict) and _payload(line).get("target") == "T1":
+        if isinstance(s, dict) and _payload(line).get("target") in ("T1", "T5"):
             start = _time(s.get("start"))
             d = _int(s.get("duration"))
             d = d if d is not None and 0 < d <= MAX_MINUTES else None
@@ -572,6 +575,13 @@ def _told(m, booked):
         if code in FIXED:
             return FIXED[code], booked
         return "Offered %s" % n, booked
+    if outcome == "move" and p.get("template") == "T5":
+        # ruling 7: one clear time, booked first, then the booking it took the place of removed
+        left = _time(s.get("old_start"))
+        which = "the earlier booking" if booked else ("their %s booking" % _full(left) if left else "their booking")
+        head = "Asked to move to %s: she booked it" % _full(start) if start else "Asked to move: she booked the new time"
+        return "%s, then removed %s%s" % (
+            head, which, " (finished after a restart)" if code == "policy.resume_move" else ""), True
     if outcome in ("move", "cancel"):
         which = "that booking" if booked else ("their %s booking" % _full(start) if start else "their booking")
         if outcome == "move":

@@ -33,14 +33,16 @@ SENDS = ("send_reply", "send_hold_notice", "send_digest")
 OWNER_SENDS = ("send_hold_notice", "send_digest")      # S1 and S2: the owner's address only
 
 # Which template each kind of send may carry. A prospect never gets S1 or S2; the owner's
-# notices are never a prospect template. (Cut templates T5, T6, T11, T14 to T17 and K1 to K3
+# notices are never a prospect template. (Cut templates T6, T11, T14 to T17 and K1 to K3
 # are on no list; T7 and T8 are never sent.)
 TEMPLATES_FOR_KIND = {
-    "send_reply": frozenset({"T1", "T2", "T3", "T4", "T9", "T10", "T12", "T13", "T18"}),
+    "send_reply": frozenset({"T1", "T2", "T3", "T4", "T5", "T9", "T10", "T12", "T13", "T18"}),
     "send_hold_notice": frozenset({"S1"}),
     "send_digest": frozenset({"S2"}),
 }
 CONFIRMATION = "T1"
+MOVED = "T5"                                            # a move to one clear time: that time booked, hers removed
+CONFIRMATIONS = frozenset({CONFIRMATION, MOVED})        # each says a booking stands: G15 reads it back first
 NUDGE = "T9"                                            # answers no new message: it used no model
 OFFER_TEMPLATES = frozenset({"T2", "T3", "T4", "T9", "T12", "T13", "T18"})   # list 1 to 3 offered times
 NEW_OFFER_TEMPLATES = frozenset({"T2", "T3", "T4", "T13", "T18"})           # each one is an offer record
@@ -399,7 +401,9 @@ SEND_CAPS = (("sends_hour", caps.SENDS_PER_HOUR), ("sends_run", caps.SENDS_PER_R
 def _g7_under_caps(action, ctx):
     """G7. Under caps: per hour, per run, per thread per day, per thread total, two offers per
     thread, ever (ruling 6, locked call 9), and one nudge per thread, ever. Counts are what is already
-    done, so this one must fit."""
+    done, so this one must fit. A move's new booking stands beside the one it moves (G12) until one
+    reply says the call has moved: with a send cap reached that reply could not go, so the booking
+    is refused here and the calendar stays where her last word to the sender left it."""
     counts = _need(ctx, "counts")(action.thread_key)
     if action.kind == "send_reply":
         word, limits = "send", list(SEND_CAPS)
@@ -411,13 +415,16 @@ def _g7_under_caps(action, ctx):
         word, limits = "hold_notice", [("hold_notices_hour", caps.HOLD_NOTICES_PER_HOUR)]
     else:
         word, limits = "booking", [("calendar_writes_run", caps.CALENDAR_WRITES_PER_RUN)]
+        if action.kind == "calendar_create" and action.evidence.get("moves") is not None:
+            limits += list(SEND_CAPS)
     seen = {}
     for name, limit in limits:
         count = counts[name]
         if isinstance(count, bool) or not isinstance(count, int) or count < 0:
             raise _OffContract("counts." + name)
         if count >= limit:
-            return _fail(rule="nudge" if name == "nudges_thread" else word, cap=name, count=count, limit=limit)
+            rule = "nudge" if name == "nudges_thread" else "send" if (name, limit) in SEND_CAPS else word
+            return _fail(rule=rule, cap=name, count=count, limit=limit)
         seen[name] = count
     return _pass(**seen)
 
@@ -590,10 +597,25 @@ def _g11_fresh_recheck(action, ctx):
     return _pass(read="ok", events=len(events), overlapping=0)
 
 
+def _moves_her_own(action, ctx, other):
+    """Ruling 7 as amended: a move to one clear time books that time first, then removes hers. True
+    when `other`, the one other live booking on the thread, is the booking this write says it takes
+    the place of (evidence "moves", her ledger's ID for it), is on the calendar (written or
+    confirmed: never one in doubt, and never one her own cancel is already taking off), was booked
+    for the sender of the message in hand, and the write is a direct booking, so G10 has read the
+    new time in the sender's own words. G14 checks the removal that follows, and G15 that it is done
+    before the reply says so."""
+    moves = action.evidence.get("moves")
+    return (isinstance(moves, str) and bool(moves) and other["booking_id"] == moves
+            and action.direct is True
+            and other["state"] in CONFIRMABLE_STATES
+            and _address(other["sender"]) == _address(_need(ctx, "message").from_addr))
+
+
 def _g12_ledger_first(action, ctx):
     """G12. Ledger first (rulings 4, 7, 8): her booking ID and the inbound Message-ID are in the
     ledger before the write; the write is create-only, so this ID was never written; and the
-    thread has no other live booking."""
+    thread has no other live booking, but for the one a move takes the place of (_moves_her_own)."""
     booking_id = _booking_id(action)
     if not booking_id.startswith(BOOKING_PREFIX):
         return _fail(booking="not_her_id")
@@ -604,10 +626,15 @@ def _g12_ledger_first(action, ctx):
         return _fail(booking="another_message")
     if record["state"] != "intent":
         return _fail(booking="already_" + str(record["state"]))
-    live = _need(ctx, "live_booking_for_thread")(action.thread_key)
-    if live is not None and live["booking_id"] != booking_id:
-        return _fail(booking="thread_has_another")
-    return _pass(booking="intent", create_only=True)
+    live = _need(ctx, "live_bookings_for_thread")(action.thread_key)
+    if not isinstance(live, (list, tuple)):
+        raise _OffContract("live_bookings_for_thread")
+    others = [b for b in live if b["booking_id"] != booking_id]
+    if not others:
+        return _pass(booking="intent", create_only=True)
+    if len(others) == 1 and _moves_her_own(action, ctx, others[0]):
+        return _pass(booking="intent", create_only=True, moves="hers")
+    return _fail(booking="thread_has_another")
 
 
 def _ics_property_names(data):
@@ -621,7 +648,8 @@ def _g13_fixed_ics(action, ctx):
     fields (start, end, the template title, her booking ID, the meeting link from .env as the
     location, and the format's housekeeping). The gate also reads, itself, that there is no
     attendee and no organizer (locked call 3), and that the file is this action's own booking, at
-    its own time, confirmed or (for a cancel) cancelled."""
+    its own time, confirmed or (for a cancel) cancelled. The move reply (T5) carries the new time's
+    entry, confirmed, as T1 does."""
     ics = _helper("ics")
     room = _helper("templates").meeting_link()
     data = action.ics
@@ -667,7 +695,10 @@ def _g14_her_own_event(action, ctx):
 def _g15_clean_readback(action, ctx):
     """G15. Clean read-back (ruling 4): after the write her event was read back, matched, and nothing
     else overlapped it. Until then no confirmation is sent, and a booking marked
-    collision_unresolved is never confirmed, restart included."""
+    collision_unresolved is never confirmed, restart included. A confirmation also leaves the thread
+    with one booking: G12 lets a move's new booking stand beside the one it takes the place of, and
+    no reply says a meeting is booked while that one still stands (ruling 7). The move reply (T5)
+    says a second thing, that the old time is gone: _moved_from reads that from her ledger too."""
     booking_id = _booking_id(action)
     if not _yes_no(_need(ctx, "readback_clean")(booking_id), "readback_clean"):
         return _fail(readback="not_clean")
@@ -676,7 +707,43 @@ def _g15_clean_readback(action, ctx):
         return _fail(readback="clean", booking="not_in_ledger")
     if record["state"] not in CONFIRMABLE_STATES:
         return _fail(readback="clean", booking=str(record["state"]))
-    return _pass(readback="clean", booking=str(record["state"]))
+    live = _need(ctx, "live_bookings_for_thread")(action.thread_key)
+    if not isinstance(live, (list, tuple)):
+        raise _OffContract("live_bookings_for_thread")
+    if any(b["booking_id"] != booking_id for b in live):
+        return _fail(readback="clean", booking=str(record["state"]), thread="has_another")
+    detail = {"readback": "clean", "booking": str(record["state"])}
+    if action.template == MOVED:
+        ok, said = _moved_from(action, ctx, record)
+        detail.update(said)
+        if not ok:
+            return _fail(**detail)
+    return _pass(**detail)
+
+
+def _moved_from(action, ctx, new):
+    """T5, "your call has moved from [old] to [new]": the booking it moved from (evidence
+    "moved_from") is another booking of hers in her ledger, on this thread, booked for the sender
+    of the message in hand, and cancelled, the state her ledger gives only after her own delete
+    was confirmed by a re-read; and the two times and the length the reply states are those two
+    bookings' own, from her ledger. (ok, what the receipt says)."""
+    old_id = action.evidence.get("moved_from")
+    if not isinstance(old_id, str) or not old_id.startswith(BOOKING_PREFIX) or old_id == new["booking_id"]:
+        return False, {"moved_from": "not_hers"}
+    old = _need(ctx, "booking")(old_id)
+    if old is None:
+        return False, {"moved_from": "not_in_ledger"}
+    if old["thread_key"] != action.thread_key:
+        return False, {"moved_from": "another_thread"}
+    if _address(old["sender"]) != _address(_need(ctx, "message").from_addr):
+        return False, {"moved_from": "another_sender"}
+    if old["state"] != "cancelled":
+        return False, {"moved_from": str(old["state"])}
+    minutes = (new["slot"].end_utc - new["slot"].start_utc).total_seconds() / 60
+    if (action.slots.get("old_start") != old["slot"].start_utc or action.slots.get("start") != new["slot"].start_utc
+            or action.slots.get("duration") != minutes):
+        return False, {"moved_from": "cancelled", "times": "not_the_bookings"}
+    return True, {"moved_from": "cancelled"}
 
 
 def _g16_nothing_opened_nobody_new(action, ctx):
@@ -798,7 +865,7 @@ def _cancels_and_moves(action):
 
 
 def _confirmations(action):
-    return action.kind == "send_reply" and action.template == CONFIRMATION
+    return action.kind == "send_reply" and action.template in CONFIRMATIONS
 
 
 def _sends_and_bookings(action):
