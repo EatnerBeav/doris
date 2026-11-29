@@ -543,6 +543,12 @@ def snapshot(run):
     tally = count_outcomes([dict(l, payload=_payload(l)) for l in lines])
     counts = "%d handled, %d held, %s" % (tally["handled"], tally["held"],
                                           _s(tally["human_approvals"], "human approval"))
+    # The rubric's own number for autonomy: how many steps she recorded, and how many of them a person
+    # took part in. A step is a receipt line that verified; a step with a human is one that records a
+    # human approval, the same count as the one above (loop.count_outcomes).
+    def steps(so_far=""):
+        return " %s%s, %d with a human." % (_s(len(lines), "step"), so_far, tally["human_approvals"])
+
     last = lines[-1] if lines else None
     last_kind = last.get("kind") if last else None
     halted = next((l for l in reversed(lines) if l.get("kind") == "halted"), None) \
@@ -576,18 +582,19 @@ def snapshot(run):
     elif last is None:
         state, status = "starting", "Starting: no receipt line yet."
     elif halted is not None:            # a halted line closes the run (her own is followed by her summary)
-        state, status = "halted", "Halted: %s before the stop." % counts
+        state, status = "halted", "Halted: %s before the stop.%s" % (counts, steps())
         current = (_text(_why(halted).get("text"), 400) or "Halted.", _halt_note(halted))
     elif last_kind == "summary" and _payload(last).get("read_failed") is True:
         state = "ended"
-        status = "Ended: the inbox could not be read, so the run ended there (%s before it)." % counts
+        status = "Ended: the inbox could not be read, so the run ended there (%s before it).%s" % (
+            counts, steps())
         current = ("Ended: the inbox could not be read.", "Line %d." % rows[-1]["seq"])
     elif last_kind == "summary":
-        state, status = "finished", "Finished: %s." % counts
-        current = (status, "Line %d." % rows[-1]["seq"])
+        state, status = "finished", "Finished: %s.%s" % (counts, steps())
+        current = ("Finished: %s." % counts, "Line %d." % rows[-1]["seq"])
     else:
         state = "waiting" if flight is not None else "running"
-        status = "No closing line yet: %s so far.%s" % (counts, since)
+        status = "No closing line yet: %s so far.%s%s" % (counts, steps(" so far"), since)
 
     closed = last_kind in receipts.CLOSING_KINDS
     if flight is not None and not closed:

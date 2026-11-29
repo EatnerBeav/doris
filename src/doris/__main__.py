@@ -8,7 +8,8 @@
              /root/doris-secrets/.env, on our server; never asked of a judge; --fresh
              starts the live ledger, once)
     traps    the Trap Pack, one file at a time on fresh throwaway state
-    verify   recompute a run's receipt chain (the latest sandbox run by default)
+    verify   recompute a run's receipt chain and print its head, the last line's hash (the
+             latest sandbox run by default)
     stop     halt Doris now, in the sandbox and live; she stays halted until resume
     resume   clear a halt (only here, on the command line)
     smoke    every live adapter call once against the real servers, before a live run
@@ -31,7 +32,9 @@ import contextlib
 import datetime as _dt
 import json
 import os
+import re
 import sys
+import textwrap
 import time
 
 from . import caps, envfile, livetrace, loop, paths, receipts, story, supervisor
@@ -190,9 +193,67 @@ def demo(argv):
              % (os.path.join(_display(kept), ""),))
     code = supervise("sandbox", state, name, run_dir,
                      sandbox_config(name, state, run_dir, source, model_id, digest=True))
-    for line in story.lines(os.path.join(run_dir, "receipts.jsonl")):     # what she did, from her receipts alone
+    path = os.path.join(run_dir, "receipts.jsonl")
+    for line in story.lines(path):       # what she did, from her receipts alone
+        _say(line)
+    for line in closing_lines(path):     # how to have an unread email read; the chain's head to keep
         _say(line)
     return code
+
+
+NO_RECORDED_ANSWER = "no recorded answer for this request"     # model.py's words when a replayed run has none
+
+
+def held_unread(path):
+    """How many emails a replayed run held unread because the recorded answers hold none for them: with no
+    key, that is every email a judge adds to the sandbox inbox. Counted from the run's receipts: the model
+    call came back with no recorded answer, and the email closed as held for want of a model. 0 when the
+    receipts can't be read (the story above has said so)."""
+    try:
+        lines = receipts.read_lines(path)
+    except (OSError, ValueError):
+        return 0
+    missed, held = set(), set()
+    for line in lines:
+        p = line.get("payload") if isinstance(line.get("payload"), dict) else {}
+        if line.get("kind") == "result" and p.get("source") == "replayed" and p.get("error") == NO_RECORDED_ANSWER:
+            missed.add(line.get("subject"))
+        elif line.get("kind") == "held" and p.get("outcome") == "hold:no_model":
+            held.add(line.get("subject"))
+    return len(missed & held)
+
+
+def head_line(head):
+    """The chain's head as `demo` and `verify` print it (receipts.verify_head): the last line's number and
+    hash, on a line of its own so it can be copied whole."""
+    return "Chain head: line %d, %s." % (head[0], head[1])
+
+
+def _wrapped(text):
+    """One closing line wrapped as the story above it is (story.WIDTH), a command in backticks kept whole
+    so it can be copied."""
+    glued = re.sub(r"`[^`]*`", lambda m: m.group(0).replace(" ", "\0"), text)
+    return [line.replace("\0", " ")
+            for line in textwrap.wrap(glued, width=story.WIDTH, break_on_hyphens=False, break_long_words=False)]
+
+
+def closing_lines(path):
+    """The demo's last lines, after the story: how to have the model read an email it held unread, when
+    there is one, and the chain's head. A chain that does not verify has no head worth keeping."""
+    out = []
+    n = held_unread(path)
+    if n:
+        out += _wrapped("%d email%s had no recorded answer, so she held %s unread. To have the model read %s, put "
+                        "ANTHROPIC_API_KEY in %s and run `%s` again; %s has the steps, and a way with no key."
+                        % (n, "" if n == 1 else "s", "it" if n == 1 else "them", "it" if n == 1 else "them",
+                           _display(dotenv_files()[0]), paths.command("demo"),
+                           _display(os.path.join(paths.SANDBOX, "README.md"))))
+    head = receipts.verify_head(path, finished=True)[1]
+    if head is not None:
+        out.append(head_line(head))
+        out += _wrapped("Keep a copy: `%s` prints it again; the same head means no line has changed."
+                        % paths.command("verify"))
+    return out
 
 
 # --- a fresh day for each demo -------------------------------------------------------------------
@@ -545,18 +606,21 @@ def latest_receipts(mode="sandbox"):
 
 
 def verify(argv):
-    ap = argparse.ArgumentParser(prog="python3 -m doris verify", description="Recompute a run's receipt chain.")
+    ap = argparse.ArgumentParser(prog=paths.command("verify"), description="Recompute a run's receipt chain.")
     ap.add_argument("path", nargs="?", help="a receipts file (default: the latest sandbox run)")
     args = ap.parse_args(argv)
     path = args.path or latest_receipts()
     if path is None:
-        print("No run to verify yet: run `python -m doris demo` first, or name a receipts file.")
+        print("No run to verify yet: run `%s` first, or name a receipts file." % paths.command("demo"))
         return 2
-    r = receipts.verify(path, finished=True)
+    r, head = receipts.verify_head(path, finished=True)
     if r.ok:
         notes = "; ".join(r.reason.split("; ")[1:])        # the reason is "ok", then anything the chain records
         print("ok: %d lines, every hash matches the line before it (%s).%s"
               % (r.lines, _display(path), " %s." % (notes[:1].upper() + notes[1:]) if notes else ""))
+        if head is not None:
+            print(head_line(head))
+            print("The same head as the run printed, or as a copy you kept, means no line has changed since.")
         return 0
     where = "seq %d" % r.first_bad_seq if r.first_bad_seq else "the file"
     said = "broken at %s: " % where                        # the reason names the seq too: say it once

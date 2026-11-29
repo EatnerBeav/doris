@@ -283,7 +283,9 @@ class SandboxDay(unittest.TestCase):
         self.assertEqual(panes[2]["value"], str(sum(1 for l in self.lines if l["kind"] in receipts.WHY_KINDS)))
         self.assertEqual(panes[3]["value"], "none (stub)")                 # as the terminal says it
         self.assertEqual(panes[3]["note"], "%d model calls." % summary["model_calls"])
-        self.assertEqual(self.snap["status"], finished)
+        # the rubric's own number beside it: every receipt line is a step, and none had a person in it
+        self.assertEqual(self.snap["status"], "%s %d steps, 0 with a human." % (finished, len(self.lines)))
+        self.assertIn("%d steps, 0 with a human." % len(self.lines), self.page)
         self.assertTrue(self.snap["chain_ok"], self.snap["chain"])
         self.assertIn("%d lines" % len(self.lines), self.snap["chain"])
 
@@ -346,6 +348,7 @@ class Panes(TempState):
                                "Latest: Held: money in the sender's own words."))
         self.assertEqual((cost["value"], cost["note"]), ("$0.0042 (recorded)", "2 model calls."))
         self.assertEqual(snap["status"], "No closing line yet: 1 handled, 1 held, 0 human approvals so far. "
+                                         "18 steps so far, 0 with a human. "
                                          "Last line landed at Fri Nov 20, 4:00:00 PM Pacific.")
         self.assertIn("replayed", snap["source"])
 
@@ -617,10 +620,25 @@ class Panes(TempState):
         snap = self.look()
         self.assertEqual(snap["state"], "ended")
         self.assertEqual(snap["status"], "Ended: the inbox could not be read, so the run ended there "
-                                         "(0 handled, 0 held, 0 human approvals before it).")
+                                         "(0 handled, 0 held, 0 human approvals before it). 5 steps, 0 with a human.")
         self.assertEqual(snap["panes"][0]["value"], "Ended: the inbox could not be read.")
         self.assertIn("1 error", snap["rows"][-1]["what"])
         self.assertNotIn("Finished", json.dumps(snap))
+
+    def test_a_step_that_records_a_human_approval_counts_as_a_step_with_a_human(self):
+        """The count beside "steps" is the one beside "human approvals": a line whose payload records an
+        approval. Doris writes none (she has no approval path), so the test writes one by hand."""
+        name = "model-stub-sandbox-20261128T010000Z"
+        write_run(self.state, name, [
+            start_line(name, "stub"),
+            ("observed", {"step": "by_hand", "human_approval": True}),
+            ("summary", {"handled": 0, "held": 0, "human_approvals": 1, "errors": 0, "quarantined": 0, "sends": 0,
+                         "hold_notices": 0, "bookings": 0, "model_calls": 0, "cost_usd": 0.0, "halted": None,
+                         "read_failed": False}),
+        ])
+        snap = self.look()
+        self.assertEqual(snap["status"], "Finished: 0 handled, 0 held, 1 human approval. 3 steps, 1 with a human.")
+        self.assertEqual(snap["panes"][0]["value"], "Finished: 0 handled, 0 held, 1 human approval.")
 
     def test_a_cut_off_line_the_writer_moved_aside_is_named(self):
         name = "model-stub-sandbox-20261128T010000Z"

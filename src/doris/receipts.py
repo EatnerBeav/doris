@@ -190,24 +190,36 @@ def verify(path, finished=False) -> VerifyResult:
     promises a summary after it), so whole lines cut from the end are named too; without it, a chain
     still being written passes. A file re-saved with CRLF line endings never passes, and the line named is
     the one that is wrong beyond its ending (_examine). Reads only; never raises on bad content."""
+    return verify_head(path, finished)[0]
+
+
+def verify_head(path, finished=False):
+    """verify, and the chain's head from the same read -> (VerifyResult, (line, hash) or None).
+
+    The head is the seq and hash of the last line, given only for a chain that verifies. The chain has no
+    key and no anchor outside its file: whoever can write the file can change a line and work out every
+    hash after it again, and that file verifies. Its head is then a different one. So a copy of the head
+    kept anywhere else (the terminal the run printed it on, the owner's digest) shows the rewrite, and
+    the file alone never can."""
     try:
         with open(path, "rb") as fh:
             data = fh.read()
     except OSError as exc:
-        return VerifyResult(False, 0, None, "cannot read the receipt file: %s" % (exc.__class__.__name__,))
+        return VerifyResult(False, 0, None, "cannot read the receipt file: %s" % (exc.__class__.__name__,)), None
     whole, torn = _split(data)
     result, good, content = _examine(whole)
     if content is not None:                # only the line endings are wrong so far: is the file's end whole?
         end = _end(content, torn, finished)
-        return _also_crlf(end, whole) if end else result
+        return (_also_crlf(end, whole) if end else result), None
     if not result.ok:
-        return result
+        return result, None
     end = _end(good, torn, finished)
     if end:
-        return end
+        return end, None
     notes = ["torn tail moved aside at seq %d" % line["seq"] for line in good
              if line["kind"] == "error" and line["subject"] == "torn-tail"]
-    return VerifyResult(True, len(good), None, "; ".join(["ok"] + notes))
+    return (VerifyResult(True, len(good), None, "; ".join(["ok"] + notes)),
+            (good[-1]["seq"], good[-1]["hash"]) if good else None)
 
 
 def _end(good, torn, finished):
