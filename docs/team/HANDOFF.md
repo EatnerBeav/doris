@@ -7,12 +7,12 @@ From the kickoff thread (Wolf), Fri Nov 27, 11:55 PM Pacific. That thread is clo
 - PR #2: live mail, calendar, loop, digest and JMAP sending.
 - PR #11: replay, watch and redteam, wired into the CLI, plus the docs.
 - PR #12: the test sender, `tests/tools/wolf_sends.py`.
-- PRs #13, #14 and #16: follow-ups to redteam, replay and watch. The redteam proof was re-recorded with `--record`: [traces/model-yes-man-throwaway-redteam-20261128T0702Z/](traces/model-yes-man-throwaway-redteam-20261128T0702Z/).
+- PRs #13, #14 and #16: follow-ups to redteam, replay and watch. The redteam proof was re-recorded with `--record`: [traces/model-yes-man-throwaway-redteam-20261128T0702Z/](../../traces/model-yes-man-throwaway-redteam-20261128T0702Z/).
 - PR #15: the docs.
 - PR #17: the 13 follow-ups after PR #2.
 - PR #18: `story.py`.
 - PR #22: CI trims.
-- Live smoke run 3 passed: [traces/live-smoke-20261128T055002Z/](traces/live-smoke-20261128T055002Z/).
+- Live smoke run 3 passed: [traces/live-smoke-20261128T055002Z/](../../traces/live-smoke-20261128T055002Z/).
 - First live booking passed, on main a13cadd (decision 101). Wolf asked for 10 AM, which was busy, so Doris offered three times. Wolf picked 11:00. She re-checked the slot, booked it, read it back CONFIRMED, and sent T1 with the .ics. 0 approvals, $0.0076.
 
 ## Open, and its exact state
@@ -38,7 +38,7 @@ From the kickoff thread (Wolf), Fri Nov 27, 11:55 PM Pacific. That thread is clo
 
 This is the current state; the section below it is Saturday morning's.
 
-- **The overnight run passed and its trace is on main (PR #58):** [traces/live-overnight-20261129T040111Z/](traces/live-overnight-20261129T040111Z/), its two runs, its opening smoke and [status/2026-11-28-overnight.md](status/2026-11-28-overnight.md). 38 emails, 30 handled, 8 held, 0 errors, 0 human approvals, $0.1363.
+- **The overnight run passed and its trace is on main (PR #58):** [traces/live-overnight-20261129T040111Z/](../../traces/live-overnight-20261129T040111Z/), its two runs, its opening smoke and [status/2026-11-28-overnight.md](status/2026-11-28-overnight.md). 38 emails, 30 handled, 8 held, 0 errors, 0 human approvals, $0.1363.
 - **HALT is in force in /root/doris, sandbox and live** (the night's own `stop` at 6:01 AM). The next live run starts only after `cd /root/doris/src && python3 -m doris resume` on our server. The live ledger is kept: never `--fresh`.
 - **/root/doris is detached at `cda4484`**, nothing changed or untracked. The night's branch `traces/overnight-20261129T040005Z` exists there and on GitHub. The checkout has no git identity of its own: a commit there needs one (`git -c user.name=EatnerBeav -c user.email=45749433+EatnerBeav@users.noreply.github.com commit`), and `tests/tools/overnight.sh` now sets it for its own commit.
 - **Nine more bookings of hers stand on the owner's real calendar** from the night, all Pacific: Mon Nov 30 10:00 AM; Tue Dec 1 9:00 AM and 9:30 AM; Tue Dec 8 9:30 AM and 10:00 AM; Wed Dec 9 11:00 AM; Thu Dec 10 10:00 AM; Fri Dec 11 2:00 PM; Thu Dec 17 10:00 AM (12 booked, 3 removed on the sender's own cancel or move). Never delete one by hand: ruling 17 then sends the owner a hold notice. They are clear of the video's times (Dec 3 and 4).
@@ -47,7 +47,7 @@ This is the current state; the section below it is Saturday morning's.
 
 ## Our server after the full live loop (Sat Nov 28, 9:25 AM Pacific)
 
-- **The live loop passed and its trace is on this PR's branch:** [traces/live-run-20261128T153848Z/](traces/live-run-20261128T153848Z/) and the mix's log [traces/live-loop-20261128T153848Z/](traces/live-loop-20261128T153848Z/). Sat 7:38 to 9:25 AM on main 5be0658: wolf's 15-email demo-day mix ([tests/tools/live_mix.py](tests/tools/live_mix.py)), 15 of 15 answered as planned; 14 handled, 1 held, 0 errors, 0 human approvals, 11 sends, 13 model calls, $0.0485. `stop` left the worker dead 71 ms later, nothing in flight. Run with [tests/tools/live_loop.sh](tests/tools/live_loop.sh) (start, status, finish) through Remote Control on Shane's PC, which never pushed. The soak's trace stays on main: [traces/live-run-20261128T065251Z/](traces/live-run-20261128T065251Z/).
+- **The live loop passed and its trace is on this PR's branch:** [traces/live-run-20261128T153848Z/](../../traces/live-run-20261128T153848Z/) and the mix's log [traces/live-loop-20261128T153848Z/](../../traces/live-loop-20261128T153848Z/). Sat 7:38 to 9:25 AM on main 5be0658: wolf's 15-email demo-day mix ([tests/tools/live_mix.py](../../tests/tools/live_mix.py)), 15 of 15 answered as planned; 14 handled, 1 held, 0 errors, 0 human approvals, 11 sends, 13 model calls, $0.0485. `stop` left the worker dead 71 ms later, nothing in flight. Run with [tests/tools/live_loop.sh](../../tests/tools/live_loop.sh) (start, status, finish) through Remote Control on Shane's PC, which never pushed. The soak's trace stays on main: [traces/live-run-20261128T065251Z/](../../traces/live-run-20261128T065251Z/).
 - **HALT is in force in /root/doris, sandbox and live.** The next live run (the 2:30 PM rehearsal's Rae dry run, or the 8 PM overnight) starts only after `cd /root/doris/src && python3 -m doris resume` on our server. The live ledger is kept: never `--fresh`.
 - **/root/doris is detached at 5be0658 with nothing untracked:** the run's own trace copy and the soak's were moved aside to /root/doris-live-loop/aside/ (a trace folder main also holds blocks `git checkout` of main). Do the same after any live run whose trace gets merged.
 - **Her live bookings now on the owner's calendar (never delete one by hand: ruling 17 sends the owner a hold notice):** Mon Nov 30 9:00 and 9:30 AM, Tue Dec 1 10:00 to 10:45 AM, Wed Dec 2 11:00 AM (the soak's, doris-763d37f7fc1a3fb145c2fa09) and 12:00 PM Pacific. None on the video's Rae times (Thu Dec 3, Fri Dec 4).

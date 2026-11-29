@@ -36,7 +36,7 @@ stop_here() { say "NOT STARTED: $*"; exit 1; }
 [ -e "$NIGHT" ] && { echo "$NIGHT already exists; not reusing it"; exit 1; }
 mkdir -p "$NIGHT" || exit 1
 if [ "$MODE" = live ]; then
-  RUNARGS="--live"; STATE=$REPO/state/live; TRACES=$REPO/traces; STATUS=$REPO/status; REH=""
+  RUNARGS="--live"; STATE=$REPO/state/live; TRACES=$REPO/traces; STATUS=$REPO/docs/team/status; REH=""
 else
   RUNARGS=""; STATE=$REPO/state/sandbox; TRACES=$NIGHT/traces; STATUS=$NIGHT/status; REH="--rehearsal"; COMMIT=0
 fi

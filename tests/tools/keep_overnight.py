@@ -18,8 +18,8 @@ What it writes:
 - traces/live-overnight-<stamp>/: drip-log.jsonl and night.log as written, and overnight.json:
   both runs' traces, outcomes, costs and counts, the restart checks, the drip's tally, the total
   measured cost, and the night's outcome, pass or fail, with the first failing check.
-- status/<the night's Pacific date>-overnight.md: the one-screen status of the night, from overnight.json
-  (its own file: the day's hand-written status/<date>.md is never touched).
+- docs/team/status/<the night's Pacific date>-overnight.md: the one-screen status of the night, from
+  overnight.json (its own file: the day's hand-written docs/team/status/<date>.md is never touched).
 
 It prints one KEEP line per path to commit, then one OVERNIGHT line. No setting, address, subject
 or body is read or written: the drip log holds Message-IDs and kinds only.
@@ -257,7 +257,7 @@ def main(argv):
     ap.add_argument("--run2-started", default="", help="when the night started run 2 (default: --killed-at)")
     ap.add_argument("--run2-exit", type=int, default=None)
     ap.add_argument("--traces-root", default=paths.TRACES)
-    ap.add_argument("--status-dir", default=os.path.join(paths.REPO, "status"))
+    ap.add_argument("--status-dir", default=os.path.join(paths.REPO, "docs", "team", "status"))
     ap.add_argument("--rehearsal", action="store_true")
     ap.add_argument("--also", action="append", default=[], metavar="PATH",
                     help="another trace of the night to commit (the opening smoke's)")

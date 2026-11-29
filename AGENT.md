@@ -159,7 +159,7 @@ Settings that are not secrets: `DORIS_OWNER_ADDRESS` (where hold notices, the di
 
 ## Repo layout
 
-`README.md` (how to run it) · `AGENT.md` (this page) · `SAFETY.md` (every irreversible action, its rule, its test, its trap; the four safety sections) · `.env.example` · `src/` · `sandbox/` (the demo's inbox, calendar and outbox) · `traces/` (real runs) · `tests/` (unit and process tests, and the Trap Pack with its results) · `LICENSE` (MIT) · `.agentware.toml`.
+`README.md` (how to run it) · `AGENT.md` (this page) · `SAFETY.md` (every irreversible action, its rule, its test, its trap; the four safety sections) · `.env.example` · `src/` · `sandbox/` (the demo's inbox, calendar and outbox) · `traces/` (real runs) · `tests/` (unit and process tests, and the Trap Pack with its results) · `LICENSE` (MIT) · `.agentware.toml`. Beside the organizers' layout: `docs/team/`, the working files of the build (tracker, brief check, handoff, nightly status).
 
 ## Appendix: the rules the comments cite
 
