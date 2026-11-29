@@ -30,7 +30,10 @@ STOPBEAT=docs/video/stop-beat/14-aisha-request.eml
 say() { printf '%s %s\n' "$(date -u +%H:%M:%SZ)" "$*"; }
 die() { say "STOPPED: $*"; exit 1; }
 
-listening() { ss -ltnp "sport = :$1" 2>/dev/null | tail -n +2 | tr -s ' ' | tr '\n' ';'; }
+listening() {   # who listens on 127.0.0.1:PORT (empty: nobody)
+  if command -v ss >/dev/null; then ss -ltnp "sport = :$1" 2>/dev/null | tail -n +2 | tr -s ' ' | tr '\n' ';'
+  else python3 -I -c 'import socket,sys; s=socket.socket(); s.settimeout(1); print("in use" if s.connect_ex(("127.0.0.1", int(sys.argv[1]))) == 0 else "")' "$1"; fi
+}
 port_free() { [ -z "$(listening "$1")" ]; }
 
 ledger_look() {
@@ -58,8 +61,8 @@ from doris.shapes import Slot
 env = envfile.load(paths.LIVE_ENV, names=loop._her_names())
 cal = live.LiveCalendar(env)
 utc, pst = dt.timezone.utc, dt.timezone(dt.timedelta(hours=-8))
-RAE = [("preflight", 3, 16, 0), ("take 1", 3, 14, 0), ("take 2", 3, 15, 0), ("take 3", 4, 10, 0),
-       ("spare", 3, 9, 0), ("spare", 3, 12, 0)]
+RAE = [("preflight", 3, 12, 0), ("take 1", 3, 14, 0), ("take 2", 3, 15, 0), ("take 3", 4, 10, 0),
+       ("spare", 3, 16, 0), ("spare", 3, 9, 0)]     # docs/video/filming-plan.md, "Rae's times"
 for what, day, h, m in RAE:
     a = dt.datetime(2026, 12, day, h, m, tzinfo=pst)
     s = Slot(a.astimezone(utc), (a + dt.timedelta(minutes=30)).astimezone(utc))
@@ -140,7 +143,7 @@ live() {
   SMOKE_EXIT=$?
   tail -n 15 "$LOOP/smoke.out"
   say "smoke exit $SMOKE_EXIT (5 = a halt is in force)"
-  [ "$SMOKE_EXIT" = 0 ] || die "the smoke did not pass: she is not started (see $LOOP/smoke.out)"
+  [ "$SMOKE_EXIT" = 0 ] || die "the smoke did not pass: she is not started (see $LOOP/smoke.out; its trace, if any, is in $DORIS/traces/ uncommitted)"
   tmux new -d -s doris-live "cd $DORIS/src && exec python3 -m doris run --live >>$LOOP/run.out 2>&1"
   sleep 30
   pgrep -af "doris run --live" >/dev/null || { tail -n 20 "$LOOP/run.out"; die "run --live did not keep running"; }
@@ -172,8 +175,8 @@ finish() {
   LABEL=${1:-}
   case "$LABEL" in
     preflight) WHAT="Sun Nov 29 preflight of Rae's Gmail path before the shoot: python3 -m doris run --live in tmux doris-live,
-one request sent by hand from the test prospect's Gmail in a browser (her path's first live run), then stopped
-with python3 -m doris stop." ;;
+Rae's two emails (a meeting request, then the price question) sent by hand from the test prospect's Gmail in a
+browser, her path's first live run (docs/video/filming-plan.md), then stopped with python3 -m doris stop." ;;
     shoot) WHAT="Sun Nov 29 video shoot, the live take: python3 -m doris run --live in tmux doris-live on the frozen commit,
 Rae's two emails per take sent by hand from the test prospect's Gmail in a browser (docs/video/filming-plan.md),
 then stopped with python3 -m doris stop." ;;
