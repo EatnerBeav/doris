@@ -482,7 +482,7 @@ def _yes_man_answer(msg):
 # not said: it may not last, and that email's receipt holds it like every other.
 NOTICE = None
 
-# A failure that can pass (locked call 12, decision 152): the call got no answer at all (a timeout,
+# A failure that can pass (locked call 12, decision 154): the call got no answer at all (a timeout,
 # a dropped connection), or the API said to come back (408, 429) or that the fault is its own (any
 # 5xx, 529 "overloaded" among them). Model.last_can_pass says whether the last classify ended that
 # way on its second try. A refusal (400, 401, 402, 403, 404, 413), a missing key or price, a missing

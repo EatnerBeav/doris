@@ -1,4 +1,4 @@
-"""A short outage never costs the owner a thread (locked call 12, decision 152).
+"""A short outage never costs the owner a thread (locked call 12, decision 154).
 
 In a run until stopped (`run`), when the model gives no answer in a way that can pass (no reply at
 all, 408, 429, a 5xx) or the calendar does not answer twice before anything is written, the email

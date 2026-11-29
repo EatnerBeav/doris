@@ -72,7 +72,7 @@ SENT_LOOK_WAIT_S = 5.0                   # live: between her two looks in Sent a
 MAIL_READ_FAILURES_IN_A_ROW = 6
 MAIL_READ_RETRY_S = 600.0
 
-# A short outage never costs the owner a thread (locked call 12, decision 152). In a run until stopped,
+# A short outage never costs the owner a thread (locked call 12, decision 154). In a run until stopped,
 # when the model gives no answer in a way that can pass (no reply, a timeout, 408, 429, a 5xx) or the
 # calendar does not answer twice before anything is written, the email that met it and every email
 # behind it in the pass stay unread, and her next pass reads them again. An email left unread this

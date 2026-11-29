@@ -158,7 +158,7 @@ class Halted(Exception):
 
 
 class _Outage(Exception):
-    """A short outage in a run until stopped (locked call 12, decision 152): the model or the calendar
+    """A short outage in a run until stopped (locked call 12, decision 154): the model or the calendar
     failed in a way that can pass, so the email that met it and every email behind it in the pass stay
     unread, and she reads them again at her next pass. Carries what failed and how many are left."""
 
@@ -1172,7 +1172,7 @@ class _Run:
             self.disarm()
 
     def wait_out(self, e, rule):
-        """A short outage (locked call 12, decision 152). In a run until stopped, when the model gave no
+        """A short outage (locked call 12, decision 154). In a run until stopped, when the model gave no
         answer in a way that can pass (model.last_can_pass) or the calendar did not answer twice, and
         this message has done nothing yet (no hold, no reply, no booking in her ledger, nothing taken
         off the calendar), it is not held: it stays unread, one `decided` line says so (step wait), and
