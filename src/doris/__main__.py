@@ -204,15 +204,10 @@ def demo(argv):
 NO_RECORDED_ANSWER = "no recorded answer for this request"     # model.py's words when a replayed run has none
 
 
-def held_unread(path):
-    """How many emails a replayed run held unread because the recorded answers hold none for them: with no
-    key, that is every email a judge adds to the sandbox inbox. Counted from the run's receipts: the model
-    call came back with no recorded answer, and the email closed as held for want of a model. 0 when the
-    receipts can't be read (the story above has said so)."""
-    try:
-        lines = receipts.read_lines(path)
-    except (OSError, ValueError):
-        return 0
+def held_unread(lines):
+    """How many emails in these receipt lines a replayed run held unread because the recorded answers hold
+    none for them: with no key, that is every email a judge adds to the sandbox inbox. An email counts
+    when its model call came back with no recorded answer and it closed as held for want of a model."""
     missed, held = set(), set()
     for line in lines:
         p = line.get("payload") if isinstance(line.get("payload"), dict) else {}
@@ -224,35 +219,45 @@ def held_unread(path):
 
 
 def head_line(head):
-    """The chain's head as `demo` and `verify` print it (receipts.verify_head): the last line's number and
+    """The chain's head as `demo` and `verify` print it (receipts.head_of): the last line's number and
     hash, on a line of its own so it can be copied whole."""
     return "Chain head: line %d, %s." % (head[0], head[1])
 
 
-def _wrapped(text):
-    """One closing line wrapped as the story above it is (story.WIDTH), a command in backticks kept whole
-    so it can be copied."""
+def _wrapped(text, width):
+    """One closing line wrapped at width, a command in backticks kept whole so it can be copied."""
     glued = re.sub(r"`[^`]*`", lambda m: m.group(0).replace(" ", "\0"), text)
     return [line.replace("\0", " ")
-            for line in textwrap.wrap(glued, width=story.WIDTH, break_on_hyphens=False, break_long_words=False)]
+            for line in textwrap.wrap(glued, width=width, break_on_hyphens=False, break_long_words=False)]
 
 
-def closing_lines(path):
-    """The demo's last lines, after the story: how to have the model read an email it held unread, when
-    there is one, and the chain's head. A chain that does not verify has no head worth keeping."""
+def closing_lines(path, width=None):
+    """The demo's last lines, after the story and wrapped as it is: how to have the model read the emails
+    it held unread, and this run's chain head. Everything here is counted from lines that verified: a
+    chain that does not verify gets nothing (the story has named the break). The how-to is said only
+    when the day is finished, because only then does the next `demo` start the day fresh and read the
+    mail again; after a stop, `resume` goes on with the same day and never reads a held email twice.
+    It counts the whole day, the runs stopped and resumed before this one included."""
+    result, lines = receipts.verified_lines(path, finished=True)
+    if not result.ok or not lines:
+        return []
+    width = width or story._width()          # noqa: SLF001 - the story's own width, so the two wrap alike
     out = []
-    n = held_unread(path)
+    n = held_unread(story.with_earlier_runs(path, lines)[0]) if _day_finished(lines) else 0
     if n:
-        out += _wrapped("%d email%s had no recorded answer, so she held %s unread. To have the model read %s, put "
-                        "ANTHROPIC_API_KEY in %s and run `%s` again; %s has the steps, and a way with no key."
+        # A name in the environment wins over .env even when it is empty (load_dotenv), so a key put in
+        # .env would not be read then: say where a key will be.
+        where = ("set ANTHROPIC_API_KEY in your shell (it is set there now, but empty, and the shell wins "
+                 "over .env)" if "ANTHROPIC_API_KEY" in os.environ
+                 else "put ANTHROPIC_API_KEY in %s" % _display(dotenv_files()[0]))
+        out += _wrapped("%d email%s had no recorded answer, so she held %s unread. To have the model read %s, "
+                        "%s and run `%s` again; %s has the steps, and a way with no key."
                         % (n, "" if n == 1 else "s", "it" if n == 1 else "them", "it" if n == 1 else "them",
-                           _display(dotenv_files()[0]), paths.command("demo"),
-                           _display(os.path.join(paths.SANDBOX, "README.md"))))
-    head = receipts.verify_head(path, finished=True)[1]
-    if head is not None:
-        out.append(head_line(head))
-        out += _wrapped("Keep a copy: `%s` prints it again; the same head means no line has changed."
-                        % paths.command("verify"))
+                           where, paths.command("demo"), _display(os.path.join(paths.SANDBOX, "README.md"))),
+                        width)
+    out.append(head_line(receipts.head_of(lines)))
+    out += _wrapped("Keep a copy: `%s` prints this run's head again; a match means no line changed."
+                    % paths.command("verify"), width)
     return out
 
 
@@ -291,6 +296,11 @@ def last_day_finished():
         lines = receipts.read_lines(path)
     except Exception:
         return False
+    return _day_finished(lines)
+
+
+def _day_finished(lines):
+    """A run's lines end the day: its closing summary line is the last one, and no halted line."""
     return bool(lines) and lines[-1].get("kind") == "summary" and not any(l.get("kind") == "halted" for l in lines)
 
 
@@ -613,14 +623,15 @@ def verify(argv):
     if path is None:
         print("No run to verify yet: run `%s` first, or name a receipts file." % paths.command("demo"))
         return 2
-    r, head = receipts.verify_head(path, finished=True)
+    r, lines = receipts.verified_lines(path, finished=True)
     if r.ok:
         notes = "; ".join(r.reason.split("; ")[1:])        # the reason is "ok", then anything the chain records
         print("ok: %d lines, every hash matches the line before it (%s).%s"
               % (r.lines, _display(path), " %s." % (notes[:1].upper() + notes[1:]) if notes else ""))
-        if head is not None:
-            print(head_line(head))
-            print("The same head as the run printed, or as a copy you kept, means no line has changed since.")
+        if lines:
+            print(head_line(receipts.head_of(lines)))
+            print("A match with a copy kept earlier, such as the one `%s` printed, means no line has changed "
+                  "since." % paths.command("demo"))
         return 0
     where = "seq %d" % r.first_bad_seq if r.first_bad_seq else "the file"
     said = "broken at %s: " % where                        # the reason names the seq too: say it once

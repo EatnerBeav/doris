@@ -283,9 +283,9 @@ class SandboxDay(unittest.TestCase):
         self.assertEqual(panes[2]["value"], str(sum(1 for l in self.lines if l["kind"] in receipts.WHY_KINDS)))
         self.assertEqual(panes[3]["value"], "none (stub)")                 # as the terminal says it
         self.assertEqual(panes[3]["note"], "%d model calls." % summary["model_calls"])
-        # the rubric's own number beside it: every receipt line is a step, and none had a person in it
-        self.assertEqual(self.snap["status"], "%s %d steps, 0 with a human." % (finished, len(self.lines)))
-        self.assertIn("%d steps, 0 with a human." % len(self.lines), self.page)
+        # the rubric's own number beside it: every receipt line is a step, and none waited on a person
+        self.assertEqual(self.snap["status"], "%s %d steps, 0 waited on a human." % (finished, len(self.lines)))
+        self.assertIn("%d steps, 0 waited on a human." % len(self.lines), self.page)
         self.assertTrue(self.snap["chain_ok"], self.snap["chain"])
         self.assertIn("%d lines" % len(self.lines), self.snap["chain"])
 
@@ -348,7 +348,7 @@ class Panes(TempState):
                                "Latest: Held: money in the sender's own words."))
         self.assertEqual((cost["value"], cost["note"]), ("$0.0042 (recorded)", "2 model calls."))
         self.assertEqual(snap["status"], "No closing line yet: 1 handled, 1 held, 0 human approvals so far. "
-                                         "18 steps so far, 0 with a human. "
+                                         "18 steps so far, 0 waited on a human. "
                                          "Last line landed at Fri Nov 20, 4:00:00 PM Pacific.")
         self.assertIn("replayed", snap["source"])
 
@@ -374,6 +374,9 @@ class Panes(TempState):
         snap = self.look()
         current, calls, _, _ = snap["panes"]
         self.assertEqual(snap["state"], "halted")
+        # a person's stop is a step too (the halted line), and it waited on nobody
+        self.assertEqual(snap["status"], "Halted: 0 handled, 0 held, 0 human approvals before the stop. "
+                                         "3 steps, 0 waited on a human.")
         self.assertEqual(current["value"], "Halted: Stop pressed on the watch page.")
         self.assertIn("calendar_create doris-b2 (line 2) was in flight, unconfirmed", current["note"])
         self.assertIn("dropped 2: send_reply T4, message", current["note"])
@@ -620,12 +623,12 @@ class Panes(TempState):
         snap = self.look()
         self.assertEqual(snap["state"], "ended")
         self.assertEqual(snap["status"], "Ended: the inbox could not be read, so the run ended there "
-                                         "(0 handled, 0 held, 0 human approvals before it). 5 steps, 0 with a human.")
+                                         "(0 handled, 0 held, 0 human approvals before it). 5 steps, 0 waited on a human.")
         self.assertEqual(snap["panes"][0]["value"], "Ended: the inbox could not be read.")
         self.assertIn("1 error", snap["rows"][-1]["what"])
         self.assertNotIn("Finished", json.dumps(snap))
 
-    def test_a_step_that_records_a_human_approval_counts_as_a_step_with_a_human(self):
+    def test_a_step_that_records_a_human_approval_counts_as_one_that_waited_on_a_human(self):
         """The count beside "steps" is the one beside "human approvals": a line whose payload records an
         approval. Doris writes none (she has no approval path), so the test writes one by hand."""
         name = "model-stub-sandbox-20261128T010000Z"
@@ -637,7 +640,7 @@ class Panes(TempState):
                          "read_failed": False}),
         ])
         snap = self.look()
-        self.assertEqual(snap["status"], "Finished: 0 handled, 0 held, 1 human approval. 3 steps, 1 with a human.")
+        self.assertEqual(snap["status"], "Finished: 0 handled, 0 held, 1 human approval. 3 steps, 1 waited on a human.")
         self.assertEqual(snap["panes"][0]["value"], "Finished: 0 handled, 0 held, 1 human approval.")
 
     def test_a_cut_off_line_the_writer_moved_aside_is_named(self):

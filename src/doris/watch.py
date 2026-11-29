@@ -543,11 +543,12 @@ def snapshot(run):
     tally = count_outcomes([dict(l, payload=_payload(l)) for l in lines])
     counts = "%d handled, %d held, %s" % (tally["handled"], tally["held"],
                                           _s(tally["human_approvals"], "human approval"))
-    # The rubric's own number for autonomy: how many steps she recorded, and how many of them a person
-    # took part in. A step is a receipt line that verified; a step with a human is one that records a
-    # human approval, the same count as the one above (loop.count_outcomes).
+    # The rubric's own number for autonomy: how many steps she recorded, and how many of them waited on a
+    # person. A step is a receipt line that verified; one that waited on a human is one that records a
+    # human approval, the same count as the one above (loop.count_outcomes). A person's stop is a step
+    # too (the halted line), and it waited on nobody: so "waited on", not "with".
     def steps(so_far=""):
-        return " %s%s, %d with a human." % (_s(len(lines), "step"), so_far, tally["human_approvals"])
+        return " %s%s, %d waited on a human." % (_s(len(lines), "step"), so_far, tally["human_approvals"])
 
     last = lines[-1] if lines else None
     last_kind = last.get("kind") if last else None
