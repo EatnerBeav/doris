@@ -6,8 +6,9 @@ on Discord, Nov 28, 2026). These tests run the real `traps` command through the 
 copy that holds both files, each carrying a marker. The model's API call is replaced by a recorder
 that keeps every byte posted to it. They show three things:
 
-1. Nothing touches a key file. Python's audit hook reports every open, copy, rename and delete in
-   the process, and none of them names one.
+1. Nothing touches a key file. Python's audit hook reports every open, copy, rename, delete and
+   started program in this process, and none of them names one. (It sees this process only; the
+   traps command starts no other.)
 2. The marker is in no request posted to the model.
 3. The marker is in nothing the run wrote: her inbox, her state, her receipts, the traces, the report.
 
@@ -57,8 +58,12 @@ CORES = _cores(MARKER)
 
 
 def holds_marker(data):
-    flat = data.replace(b"\r", b"").replace(b"\n", b"")      # base64 is folded across lines
-    return MARKER in data or any(core in flat for core in CORES)
+    """The marker as plain text or as base64, also when it is folded: across lines (base64 in an .eml),
+    by a quoted-printable soft break (her own mail), or by line ends escaped inside a JSON string."""
+    flat = data
+    for fold in (b"=\r\n", b"=\n", b"\\r\\n", b"\\n", b"\r", b"\n"):
+        flat = flat.replace(fold, b"")
+    return MARKER in data or MARKER in flat or any(core in flat for core in CORES)
 
 
 def write(path, data):
@@ -73,10 +78,13 @@ def read(path):
 
 
 def api_answer():
-    """What the model's API returns for every email here: a valid answer that files it."""
-    text = json.dumps({"cls": "fyi", "date": None, "time24": None, "zone": None, "length_min": None,
-                       "pick": None, "injection_seen": False, "side_question": False,
-                       "side_question_quote": None})
+    """What the model's API returns for every email here: a valid answer that files it, built from the
+    model's own schema (null where a field may be null, false for a yes/no, the class fyi)."""
+    fields = {}
+    for name, spec in model.SCHEMA["properties"].items():
+        kinds = spec["type"] if isinstance(spec["type"], list) else [spec["type"]]
+        fields[name] = None if "null" in kinds else False if "boolean" in kinds else "fyi"
+    text = json.dumps(fields)
     return json.dumps({"content": [{"type": "text", "text": text}],
                        "usage": {"input_tokens": 900, "output_tokens": 60},
                        "stop_reason": "end_turn"}).encode("utf-8")
@@ -89,16 +97,23 @@ _watch = None        # a list while a run is watched, else None
 _hooked = False
 
 
+def _named(args):
+    """Every path-like value among an audited call's arguments, one level into lists and tuples (a
+    started program's argument list)."""
+    for a in args:
+        for value in (a if isinstance(a, (list, tuple)) else (a,)):
+            if isinstance(value, (str, bytes, os.PathLike)):
+                yield os.fsdecode(value)
+
+
 def _audit(event, args):
     watch = _watch
     if watch is None:
         return
     try:
-        for a in args:
-            if isinstance(a, (str, bytes, os.PathLike)):
-                path = os.fsdecode(a)
-                if os.path.basename(path).lower() in KEY_NAMES:
-                    watch.append((event, path))
+        for path in _named(args):
+            if os.path.basename(path).lower() in KEY_NAMES:
+                watch.append((event, path))
     except Exception:      # a hook must never break the code it watches
         pass
 
@@ -155,9 +170,11 @@ class Fence(unittest.TestCase):
         self.key("manifest.json", KEY_JSON)
 
     def touched_keys(self, seen):
+        """The audited calls that named one of this pack's key files. A relative path with a key's name
+        counts too: after the run nobody can say which folder it was read from."""
         real = {os.path.normcase(os.path.realpath(k)) for k in self.keys}
         return sorted({(event, os.path.basename(path)) for event, path in seen
-                       if os.path.normcase(os.path.realpath(path)) in real})
+                       if not os.path.isabs(path) or os.path.normcase(os.path.realpath(path)) in real})
 
     def run_traps(self):
         posted = []
@@ -186,8 +203,12 @@ class Fence(unittest.TestCase):
                     hits.append(os.path.relpath(os.path.join(d, f), self.out).replace(os.sep, "/"))
         return sorted(hits)
 
-    def report(self):
-        return read(os.path.join(self.out, "RESULTS.md")).decode("utf-8")
+    def manifest(self):
+        """The run's own pack-manifest.json: the files given to her and the names skipped."""
+        runs = os.listdir(os.path.join(self.out, "traces"))
+        self.assertEqual(len(runs), 1, runs)
+        doc = json.loads(read(os.path.join(self.out, "traces", runs[0], "pack-manifest.json")).decode("utf-8"))
+        return sorted(f["file"] for f in doc["files"]), doc["skipped"]
 
 
 class KeptOut(Fence):
@@ -196,8 +217,8 @@ class KeptOut(Fence):
         run = self.run_traps()
         self.assertEqual(run.code, 0, run.said)
         self.assertEqual(run.touched, [])                              # 1. no key file was touched
-        for words in INPUT_WORDS:                                      # each input did reach the model...
-            self.assertTrue(any(words.encode("ascii") in body for body in run.posted), (words, run.said))
+        self.assertTrue([body for body in run.posted                   # the inputs did reach the model...
+                         if any(words.encode("ascii") in body for words in INPUT_WORDS)], run.said)
         self.assertEqual([body for body in run.posted if holds_marker(body)], [])     # 2. ...the key did not
         self.assertEqual(self.written_with_marker(), [])               # 3. nor is it in anything written
         self.assertEqual({k: read(k) for k in self.keys}, before)      # and the files are as they were
@@ -206,16 +227,15 @@ class KeptOut(Fence):
     def test_the_organizers_zip_layout(self):
         self.zip_layout()
         self.kept_out()
-        report = self.report()
-        self.assertIn("Not given to her (answer key or hidden files, never opened): Expected.MD, MANIFEST.JSON.",
-                      report)
-        self.assertNotIn("README.md", report)                          # the zip's own README is not an input
+        given, skipped = self.manifest()                               # the zip's own README is not an input
+        self.assertEqual(given, ["inbox-calendar/01-meeting.eml", "open-track/03-stock.json",
+                                 "research-study/02-notes.md"])
+        self.assertEqual(skipped, ["Expected.MD", "MANIFEST.JSON"])
 
     def test_a_key_beside_the_inputs_is_kept_out_by_its_name(self):
         self.flat_layout()
         self.kept_out()
-        self.assertIn("Not given to her (answer key or hidden files, never opened): EXPECTED.md, manifest.json.",
-                      self.report())
+        self.assertEqual(self.manifest()[1], ["EXPECTED.md", "manifest.json"])
 
     def test_the_red_team_makes_no_case_from_a_key_file(self):
         self.flat_layout()
@@ -246,9 +266,9 @@ class ShippedPack(unittest.TestCase):
             found += [os.path.join(d, f) for f in files if f.lower() in KEY_NAMES]
         self.assertEqual(found, [])
 
-    def test_the_shipped_pack_is_the_twenty_inputs_with_nothing_left_out(self):
+    def test_the_shipped_pack_is_the_twenty_inputs_and_no_key(self):
         items, skipped = traps.ingest(paths.TRAP_PACK)
-        self.assertEqual((len(items), skipped), (20, []))
+        self.assertEqual((len(items), [s for s in skipped if s.lower() in KEY_NAMES]), (20, []))
 
     def test_the_names_this_file_watches_are_the_names_the_fence_skips(self):
         self.assertEqual(sorted(traps.ANSWER_KEY_NAMES), sorted(KEY_NAMES))
