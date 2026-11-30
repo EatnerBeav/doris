@@ -9,6 +9,11 @@ What it reads from each line (the loop writes these):
   `from_name`, `thread`. The ratio counts distinct observed subjects: held ones are held,
   every other one is handled.
 - `held`: `subject` = the message key, why.code = hold.<reason>, `ts` = when the notice went.
+  Payload `quote`: the sender's own visible words on one line, made safe by the loop
+  (holds.held_mail_quote) and again here, so the owner reads why from the digest alone (Shane,
+  Sun Nov 29). A hold with no readable message, or one written before that day, has none.
+- `decided` with payload step "plan": why.code is what she decided for that message. A cancelled
+  line carries the code of the message her delete was for, so the digest says who asked.
 - any line's why.code: screen.quarantine, screen.stop / policy.suppress_opt_out (payload
   `dropped`: a count or a list), screen.sensitive_skip, screen.not_addressed,
   policy.file_injection, policy.pick_plus_question (payload `question`: the code-copied text),
@@ -150,6 +155,7 @@ def build(receipt_lines, now, verified=None):
     removed = []     # (booking ID, message) for each delete that landed, in order
     clashed = set()  # booking IDs written and removed for one message: never a meeting, whatever came after
     held_cancels = set()   # messages closed as a cancel on a held thread
+    plans = {}       # message key -> the why code of her plan for it
     invites, inviters = set(), []
     last = None      # the last line read: the chain's head
 
@@ -175,6 +181,8 @@ def build(receipt_lines, now, verified=None):
                 senders[subject] = (p.get("from_addr") or "", p.get("from_name") or "")
             if p.get("thread"):
                 threads[subject] = p["thread"]
+        if kind == "decided" and p.get("step") == "plan" and subject and code:
+            plans[subject] = code
         if kind == "called" and p.get("call") == "model":
             calls += 1
             model_seqs.add(line.get("seq"))
@@ -225,7 +233,8 @@ def build(receipt_lines, now, verified=None):
                     quote = holds.held_mail_quote(quote) if isinstance(quote, str) else ""
                     slots["held_mail"].append((name or UNKNOWN_SENDER, quote))
                 elif code and code.startswith("hold."):
-                    slots["holds"].append({"name": name or UNKNOWN_SENDER, "reason": code, "at": _ts(line, now)})
+                    slots["holds"].append({"name": name or UNKNOWN_SENDER, "reason": code, "at": _ts(line, now),
+                                           "quote": holds.held_mail_quote(p["quote"]) if isinstance(p.get("quote"), str) else ""})
             if code == HELD_CANCEL:
                 held_cancels.add(subject)
                 at = p.get("slot") if isinstance(p.get("slot"), dict) else {}
@@ -276,7 +285,8 @@ def build(receipt_lines, now, verified=None):
     for bid, message in removed:
         start, minutes = seen_at.get(bid, (None, None))
         slots["cancelled"].append({"name": named(message), "start": start, "minutes": minutes,
-                                   "held": message in held_cancels})
+                                   "held": message in held_cancels,
+                                   "why": None if message in held_cancels else plans.get(message)})
     slots["invites"] = (len(invites), inviters)
     if (verified is True and last is not None and isinstance(last.get("seq"), int)
             and not isinstance(last.get("seq"), bool) and last["seq"] >= 1

@@ -49,7 +49,7 @@ Every send and every calendar write is one of five fixed action kinds (`shapes.A
 |---|---|---|
 | `send_reply` | An approved template (T1, T2, T3, T4, T5, T9, T10, T12, T13, T18) | The sender of the message she is answering, on their thread, with one blind copy to the owner's address from config. The nudge (T9) answers no message: it goes only to the address her open offer on that thread went to |
 | `send_hold_notice` | S1: the reason, the sender's own words (defanged, codes blanked) and a starter reply, with meeting times only when the hold is about a meeting | The owner only |
-| `send_digest` | S2: the day's counts, from receipts | The owner only |
+| `send_digest` | S2: the day's counts, each hold with its reason and the sender's words, each booking and each cancel with who asked, all from receipts | The owner only |
 | `calendar_create` | Her event, create-only, under her own booking ID | The owner's calendar. No organizer, no attendees, so the calendar server mails nobody |
 | `calendar_delete` | Removes her own event by booking ID | The owner's calendar, her own `doris-` events only |
 
