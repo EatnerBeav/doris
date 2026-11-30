@@ -145,7 +145,11 @@ class Rehearsal(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="doris-drip-test-")
         cls.log = []
-        cls.tally, cls.restart = drip.rehearse(cls.log.append, workdir=cls.tmp)
+        # A fixed start, night 3's own (Sun Nov 29, 9:40 PM Pacific): with "now", the plan's dates depend
+        # on the hour the suite runs (run at Mon 8 AM Pacific, t08's step 2 came back safe, not booked).
+        # The night's own gate still rehearses from the minute it fires, on our server.
+        start = dt.datetime(2026, 11, 30, 5, 40, tzinfo=dt.timezone.utc)
+        cls.tally, cls.restart = drip.rehearse(cls.log.append, workdir=cls.tmp, start=start)
 
     @classmethod
     def tearDownClass(cls):
