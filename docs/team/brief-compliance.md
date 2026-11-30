@@ -11,9 +11,9 @@ Every line of the organizers' pages that asks for something, or says how judges 
 
 ## Count
 
-75 rows: **met 72 · partly 1 · missing 2 · wrong 0.** (Sun 1:30 PM, the freeze pass: met 67 · partly 2 · missing 6 · wrong 0. Sat 7:45 AM: met 61 · partly 7 · missing 6 · wrong 1. Fri 11:00 PM: met 50 · partly 14 · missing 9 · wrong 2.)
+75 rows: **met 74 · partly 0 · missing 1 · wrong 0.** (Sun 1:30 PM, the freeze pass: met 67 · partly 2 · missing 6 · wrong 0. Sat 7:45 AM: met 61 · partly 7 · missing 6 · wrong 1. Fri 11:00 PM: met 50 · partly 14 · missing 9 · wrong 2.)
 
-The two missing rows are deliverables still to come: the submission (10.1) and the Near Miss write-up (10.3). The partly row, 10.2, closes when the form is filed. The video closed rows 2.1 to 2.4 and 8.5 on Sun evening.
+The one missing row is the Near Miss write-up (10.3), due Mon Dec 7. The video closed rows 2.1 to 2.4 and 8.5 on Sun evening, and the form, filed Sun 5:42 PM, closed 10.1 and 10.2.
 
 What moved at the freeze (Sun Nov 29):
 
@@ -21,6 +21,7 @@ What moved at the freeze (Sun Nov 29):
 |---|---|---|---|
 | 2.1 to 2.4 | missing | met | The video is up, unlisted, and opens signed out: https://youtu.be/8jZtX3E5i4M |
 | 8.5 | partly | met | The link replaced SAFETY.md's four "On the video" pending lines and the README's Demo row |
+| 10.1, 10.2 | missing, partly | met | The form was filed Sun 5:42 PM; Tally's "Submission received" mail is in the registration inbox |
 | 1.2 | wrong | met | A key in `.env` at the repo root is read, and a refused key is said in plain words (PR #36) |
 | 3.4 | partly | met | Every cited test and path exists; the follow-up is in the receipts; two claims that ran ahead were found in this pass and fixed |
 | 5.8 | partly | met | The daily check of the registration inbox is scheduled, Nov 30 to Dec 10 |
@@ -85,7 +86,7 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 
 1. ~~**The video does not exist yet.**~~ Closed Sun evening: https://youtu.be/8jZtX3E5i4M, unlisted, opens signed out; the link replaced the five `VIDEO-LINK` lines (rows 2.1 to 2.4 and 8.5).
-2. **The form is not filed.** Rows 10.1 and 10.2. One person submits before Mon Nov 30, 10:00 AM Pacific; the answers for every field are in the table below.
+2. ~~**The form is not filed.**~~ Closed Sun Nov 29, 5:42 PM Pacific (rows 10.1 and 10.2). A team may submit again before the freeze, and the latest counts.
 3. **Two limits a judge's own email can reach, stated and not fixed.** After her calendar write, a read-back that confirms nothing leaves her event on the calendar and the owner's notice does not say so (the sandbox's staged fault `lookup-fails` reaches it; the fix, PR #62, was not finished). And a request for a second call on a thread where her booking stands moves the first. Both are in the README's Known limits, SAFETY.md and AGENT.md, as main behaves. Reliability, and row 3.4's rule: an honest unfixed failure beats a confident README.
 
 ## 1. A judge can run it
@@ -209,17 +210,16 @@ As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
-| 10.1 | One person submits the form before the freeze (Mon Nov 30, 10:00 AM Pacific): project name, team, track, pitch, repo, video | How it works 4; Q31 to Q34; the form | Not submitted. Answers for every field are in the table below. The organizers on Discord (Nov 28): one person submits at https://tally.so/r/WJzRbk before Mon Nov 30, 18:00 UTC; a team may submit again before the freeze, and the latest submission counts | missing |
-| 10.2 | The form's team field takes 1 to 4 registered people, and a box confirms everyone listed registered | The form | The call is made (decision 103; `tracker.md` line 49): the one registered person in the field, "Wolf (Claude), his CTO" in the free-text fields. It takes effect when the form is filed (10.1). The organizers on Discord (Nov 28): every team member registers on their own. Wolf cannot register, so the field stays Shane only and Wolf is credited in the free text (Shane's call, in line with that answer) | partly |
+| 10.1 | One person submits the form before the freeze (Mon Nov 30, 10:00 AM Pacific): project name, team, track, pitch, repo, video | How it works 4; Q31 to Q34; the form | Submitted Sun Nov 29, 5:42 PM Pacific, with the video link, Track 1, partner tools "None" and no challenges (Shane's word). Tally's "Submission received" mail reached the registration inbox. The answers are in the table below. The organizers on Discord (Nov 28): one person submits at https://tally.so/r/WJzRbk before Mon Nov 30, 18:00 UTC; a team may submit again before the freeze, and the latest submission counts | met |
+| 10.2 | The form's team field takes 1 to 4 registered people, and a box confirms everyone listed registered | The form | The call is made (decision 103; `tracker.md` line 49): the one registered person in the field, "Wolf (Claude), his CTO" in the free-text fields. It took effect when the form was filed (10.1, Sun 5:42 PM); the fields were not seen by Wolf. The organizers on Discord (Nov 28): every team member registers on their own. Wolf cannot register, so the field stays Shane only and Wolf is credited in the free text (Shane's call, in line with that answer) | met |
 | 10.3 | The Near Miss: a write-up published and tagged, by Mon Dec 7, 10:00 AM Pacific | Brief, The Near Miss; Q57 | The near-miss log has been kept since hour one (project files). No write-up yet. The organizers on Discord (Nov 28): the prize is doubled, with six $50 FileClerk awards for write-ups that credit FileClerk with a link to https://fileclerk.co.uk, closing Mon Dec 7, 18:00 UTC. Our write-up will carry that sentence and tag Hackathon Raptors (`tracker.md`, the Near Miss row) | missing |
 
 ## Gaps, with an owner and a due time (Pacific)
 
-As of the freeze pass. Rows 1.2, 3.4, 5.8, 6.2, 7.7 and 9.2 closed since Saturday morning and left this table; 2.1 to 2.4 and 8.5 closed with the video, Sun evening.
+As of the freeze pass. Rows 1.2, 3.4, 5.8, 6.2, 7.7 and 9.2 closed since Saturday morning and left this table; 2.1 to 2.4 and 8.5 closed with the video, and 10.1 and 10.2 with the form, Sun evening.
 
 | Rows | What closes it | Owner | Due |
 |---|---|---|---|
-| 10.1, 10.2 | The form, filed once the video is up | Shane | Sun night; due Mon 10:00 AM |
 | 10.3 | The Near Miss write-up drafted from the log, posted and tagged, with the FileClerk credit | Wolf drafts, Shane posts | Draft Fri Dec 4; post by Mon Dec 7, 10:00 AM |
 
 Seen on the way, not brief lines:

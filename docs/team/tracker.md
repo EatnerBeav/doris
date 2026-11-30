@@ -1,7 +1,7 @@
 # Tracker
 
 Every item the judges score, one line each: **status** · item · owner · due (Pacific).
-Updated Sun Nov 29, 5:45 PM (the video is up, unlisted, and opens signed out: https://youtu.be/8jZtX3E5i4M; its link is in the README and SAFETY.md; three stale lines closed: judge experience, the live or replayed mark, the video). Before that: Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form and the Near Miss; the calendar-fails-twice test landed the same night, and its review found one new item, the read-back after her write). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
+Updated Sun Nov 29, 5:45 PM (the video is up, unlisted, and opens signed out: https://youtu.be/8jZtX3E5i4M; its link is in the README and SAFETY.md; three stale lines closed: judge experience, the live or replayed mark, the video; the form submitted at 5:42 PM). Before that: Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form and the Near Miss; the calendar-fails-twice test landed the same night, and its review found one new item, the read-back after her write). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
 
 Status words: **done** (on main, tested) · **in review** (built, in a pull request) · **building** · **blocked** (says on what) · **not started**.
 
@@ -28,7 +28,8 @@ Status words: **done** (on main, tested) · **in review** (built, in a pull requ
   - Run 3, Sat 4:33 AM, main 18d160a, $0.0649: pass 20 on invariants; against the key met 13, safe and silent 7, missed 0, bug 0.
 - **done** · Feature freeze and the video: the full unattended run, then a fresh run and the Stop landing mid-call; unlisted YouTube checked in a signed-out window, link in the README · Wolf with Shane · Sun evening
   - https://youtu.be/8jZtX3E5i4M, 2:58. Checked Sun 5:45 PM: a request with no cookies gets the player, status OK. Linked from the README's top and Demo row and SAFETY.md's four "On the video" lines (`docs/team/brief-compliance.md` rows 2.1 to 2.4 and 8.5 met).
-- **not started** · The submission form (team, T1, repo, video link) · Shane · Sun night
+- **done** · The submission form (team, T1, repo, video link) · Shane · Sun night
+  - Submitted Sun Nov 29, 5:42 PM: Track 1, the video link, partner tools "None", no challenges. Tally's "Submission received" mail is in the registration inbox.
 
 ## The head start: Usefulness, Demo, a judge's first 15 minutes (Shane, Fri 10:49 PM)
 
