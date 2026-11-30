@@ -1,0 +1,37 @@
+2026-11-29T21:30:19Z  imap login and inbox count: ok (58 messages in INBOX)
+2026-11-29T21:30:20Z  sent folder found by its special-use flag: ok (1 folder)
+2026-11-29T21:30:22Z  imap fetch, last 7 days, read-only: ok (55 messages)
+2026-11-29T21:30:23Z  imap file newest INBOX message with the smoke keyword: ok
+2026-11-29T21:30:23Z  jmap session, nothing sent: ok
+2026-11-29T21:30:24Z  caldav calendar display name: ok (name read)
+2026-11-29T21:30:24Z  caldav query, next 7 days: ok (14 events)
+2026-11-29T21:30:24Z  caldav test event left by an earlier run: ok (none)
+2026-11-29T21:30:24Z  caldav create test event: ok
+2026-11-29T21:30:25Z  caldav read test event back, times match: ok
+2026-11-29T21:30:25Z  caldav delete test event: ok
+2026-11-29T21:30:26Z  caldav read after delete, gone: ok
+2026-11-29T21:30:27Z  jmap send one test message: ok
+2026-11-29T21:30:28Z  sent copy, look 1 (at once): ok (found)
+2026-11-29T21:30:34Z  sent copy, look 2 (after a short wait): ok (found)
+2026-11-29T21:30:34Z  sent copy found: ok (look 1, 0.9 s after the send)
+2026-11-29T21:30:34Z  sent copy record for a live run: ok (written)
+2026-11-29T21:30:35Z  wolf sends one meeting request to the owner: ok (no exact time asked)
+2026-11-29T21:31:06Z  test request in her INBOX, look 1 (after a wait): ok (found, 30.8 s after wolf's send)
+2026-11-29T21:31:06Z  test request in her INBOX, look 2 (after another wait): not needed (found on look 1)
+2026-11-29T21:31:07Z  test request marked as the smoke's own: ok
+2026-11-29T21:31:14Z  her loop on the test request: ok (1 handled, 0 held, 1 reply sent, 0 error lines, model cost $0.0038)
+2026-11-29T21:31:14Z  her reply confirmed in her Sent: ok
+2026-11-29T21:31:14Z  her reply in wolf's mailbox, look 1 (at once): ok (found in inbox, 0.5 s after her loop ended)
+2026-11-29T21:31:14Z  her reply in wolf's mailbox, look 2 (after a wait): not needed (found on look 1)
+2026-11-29T21:31:14Z  smoke: ok, every step passed
+her loop's receipts (run model-live-live-smoke-20261129T213018Z):
+2026-11-29T21:31:07Z  seq 1  run started: mode live, model claude-sonnet-5-5
+2026-11-29T21:31:08Z  seq 4  message read
+2026-11-29T21:31:09Z  seq 7  classified meeting_request
+2026-11-29T21:31:09Z  seq 8  decided plan
+2026-11-29T21:31:10Z  seq 11  gate passed
+2026-11-29T21:31:11Z  seq 13  send T2 to the sender: handed_over
+2026-11-29T21:31:12Z  seq 15  her copy in Sent: found
+2026-11-29T21:31:12Z  seq 16  follow-up filed: one nudge, due 2026-12-01T21:31:10Z
+2026-11-29T21:31:13Z  seq 19  decided offer
+2026-11-29T21:31:14Z  seq 22  summary: 1 handled, 0 held, 1 sent
