@@ -361,6 +361,7 @@ class Answer:
     message_id: str
     answers: str                     # the Message-ID it answers (In-Reply-To)
     text: str
+    at: Optional[_dt.datetime] = None  # her Date (sandbox only): a reply is never dated before it
 
 
 # ------------------------------------------------------------------------------------------------
@@ -455,7 +456,11 @@ class Drip(object):
             self.note(now, "answer", thread=st.thread.key if st else None, answers=a.answers,
                       message_id=a.message_id, kind=kind, template=template)
             if st is not None:
-                st.answers.append((a.message_id, a.answers, kind, now, a.text))
+                # In the sandbox her Date can run ahead of the drip's clock (her pass stamps its
+                # sends later than the tick that found them); our reply waits from the later of the
+                # two, so it is never dated at or before the message it answers.
+                at = max(now, a.at) if a.at is not None else now
+                st.answers.append((a.message_id, a.answers, kind, at, a.text))
 
     def close_quiet(self, now):
         """A thread whose last email expects no answer ends once QUIET_S has passed; one that expects
@@ -665,8 +670,12 @@ class SandboxTransport(object):
             if SB_WOLF not in str(m["To"]) or not m["In-Reply-To"]:
                 continue
             part = m.get_body(preferencelist=("plain",))
+            try:
+                at = email.utils.parsedate_to_datetime(str(m["Date"])).astimezone(UTC)
+            except (TypeError, ValueError):
+                at = None
             out.append(Answer(str(m["Message-ID"]).strip(), str(m["In-Reply-To"]).strip(),
-                              part.get_content() if part is not None else ""))
+                              part.get_content() if part is not None else "", at))
         return out
 
 

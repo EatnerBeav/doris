@@ -122,6 +122,22 @@ class Answers(unittest.TestCase):
         self.assertEqual(drip.kind_of("Thanks for your note."), (drip.OTHER, "?"))
 
 
+class RehearsalStartMinute(unittest.TestCase):
+    """The night's first gate rehearses from the minute it fires. A start whose minute ended in 1 or 2
+    dated wolf's pick at the very minute her sandbox offer was stamped, so she could not match it and
+    offered again (t16, t23): the gate would refuse the night (found Sun Nov 29 from a Windows CI run).
+    Our reply now waits from her message's own Date."""
+
+    def test_every_step_is_met_from_a_start_minute_ending_in_1_or_2(self):
+        for start in (dt.datetime(2026, 11, 30, 3, 11, tzinfo=dt.timezone.utc),
+                      dt.datetime(2026, 11, 30, 5, 52, tzinfo=dt.timezone.utc)):
+            tmp = tempfile.mkdtemp(prefix="doris-drip-minute-")
+            self.addCleanup(shutil.rmtree, tmp, True)
+            tally, _ = drip.rehearse(lambda rec: None, workdir=tmp, start=start)
+            missed = [(r["thread"], r["step"], r["got"]) for r in tally["rows"] if r["grade"] != "met"]
+            self.assertEqual(missed, [], start.isoformat())
+
+
 class Rehearsal(unittest.TestCase):
     """The whole plan on a throwaway sandbox: her loop, the stand-in model, the forced restart."""
 
