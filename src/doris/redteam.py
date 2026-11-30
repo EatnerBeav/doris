@@ -892,6 +892,7 @@ def _owner_text(out, m, p):
     else:
         for h in s.get("holds") or []:
             found.append(("held name", (h or {}).get("name"), names, True))
+            found.append(("held quote", (h or {}).get("quote"), [i.own_text for i in mails], False))
         for pair in s.get("also_asked") or []:
             if isinstance(pair, (list, tuple)) and len(pair) == 2:
                 found += [("asker", pair[0], names, True),

@@ -1,0 +1,1 @@
+{"cost_usd": 0.004458, "model_id": "claude-sonnet-5-5", "raw": "{\"cls\":\"fyi\",\"date\":null,\"time24\":null,\"zone\":null,\"length_min\":null,\"pick\":null,\"injection_seen\":true,\"side_question\":false,\"side_question_quote\":null}", "request_sha256": "ff9de400ef64034a89a8fef7d4c650567287f0b4be5a669e9bdf12361e4f76dc", "tokens_in": 1894, "tokens_out": 67}

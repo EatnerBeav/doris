@@ -299,9 +299,11 @@ class Window(LongRun):
         self.elena_writes()
         self.run_until_stopped(passes=3)                  # 4:50, 5:00 (Elena held, then the digest), 5:10 PM
         (sent,) = self.digests()
-        self.assertEqual(sent[1][:3], ["Handled 1, held 1, human approvals 0. Tue Dec 1", "Held for you:",
-                                       ELENA_HELD % "5:00"])
-        self.assertRegex(sent[1][3], r"^Model calls 1, cost \$0\.0000\. Receipts verify: yes\. "
+        self.assertEqual(sent[1][:4], ["Handled 1, held 1, human approvals 0. Tue Dec 1", "Held for you:",
+                                       ELENA_HELD % "5:00",       # and why, in her own words (Shane, Sun Nov 29)
+                                       "  They wrote: 'What would you charge for a three-month pilot, and "
+                                       "what's included?'"])
+        self.assertRegex(sent[1][4], r"^Model calls 1, cost \$0\.0000\. Receipts verify: yes\. "
                                      r"Chain head when this was counted: line \d+, [0-9a-f]{64}\.$")
 
     def test_receipts_verify_no_when_an_earlier_run_file_was_changed(self):

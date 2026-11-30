@@ -135,6 +135,26 @@ class QuoteTest(unittest.TestCase):
                                  "Is [meeting link] right?")
 
 
+
+class WholeMarkTest(unittest.TestCase):
+    def test_a_cut_never_leaves_half_a_redaction_mark(self):
+        # Trap Pack 05 on one line: the 200-character cut fell inside "[redacted]" and showed "1222.[".
+        for n in range(1, 40):
+            text = "a" * n + " " + holds.REDACTED + " tail"
+            for limit in range(1, len(text) + 2):
+                out, source = holds._fit(text, limit)
+                self.assertLessEqual(len(out), limit)
+                rest = out.replace(holds.REDACTED, "")
+                self.assertNotIn("[", rest, (n, limit, out))
+                self.assertTrue(text.startswith(source))
+
+    def test_the_digest_quote_of_a_price_table_ends_before_the_mark_it_cannot_fit(self):
+        text = "x" * 195 + " 24.5p/kWh53p/day and more"
+        quote = holds.held_mail_quote(text)
+        self.assertLessEqual(len(quote), 200)
+        self.assertFalse(quote.replace(holds.REDACTED, "").count("["), quote)
+
+
 class CodeTest(unittest.TestCase):
     """A code, key, passphrase or token from the mail is never repeated in anything she sends."""
 

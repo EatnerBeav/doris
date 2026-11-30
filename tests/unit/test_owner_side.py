@@ -114,14 +114,15 @@ class ACancelOnAHeldThread(HeldThread):
         self.cancel()
         s = digest.build(self.day(), AT_5PM, verified=True)
         self.assertEqual(s["held_mail"], [("Priya Raman", CANCEL)])
-        self.assertEqual(s["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True}])
+        self.assertEqual(s["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True, "why": None}])
         self.assertEqual(s["booked"], [])                           # booked this morning, off again: only Cancelled
         self.assertEqual((s["handled"], s["held"]), (1, 2))
         body = templates.render("S2", s).split("\n")
-        self.assertEqual(body[:5], [
+        self.assertEqual(body[:6], [
             "Handled 1, held 2, human approvals 0. Tue Dec 1",
             "Held for you:",
             "Priya Raman, money, legal or a complaint, Tue Dec 1, 9:00 AM Pacific",
+            "  They wrote: 'Before we talk: can you send the invoice for last month?'",
             "More mail on a held thread: Priya Raman, '%s'" % CANCEL,
             "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 30 min (on a held thread: nothing sent to them)"])
 
@@ -201,7 +202,7 @@ class ACancelOnAHeldThread(HeldThread):
         self.assertEqual(self.booking()["state"], "cancelled")
         self.assertEqual((self.templates_sent(PRIYA), len(self.notices()), s.errors), (["T1"], 1, 0))
         day = digest.build(self.day(), AT_5PM, verified=True)
-        self.assertEqual(day["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True}])
+        self.assertEqual(day["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True, "why": None}])
         self.assertEqual(day["held_mail"], [("Priya Raman", CANCEL)])
 
     def test_killed_before_its_closing_line_the_restart_closes_it_with_no_second_delete(self):
@@ -233,7 +234,7 @@ class ACancelOnAHeldThread(HeldThread):
                          ("policy.held_cancel", self.bid, True))
         self.assertEqual((self.templates_sent(PRIYA), len(self.notices()), s.errors), (["T1"], 1, 0))
         day = digest.build(self.day(), AT_5PM, verified=True)
-        self.assertEqual(day["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True}])
+        self.assertEqual(day["cancelled"], [{"name": "Priya Raman", "start": WED_11, "minutes": 30, "held": True, "why": None}])
 
     def test_a_cancel_she_first_reads_once_the_meeting_has_begun_removes_nothing(self):
         """It reached her five minutes before the meeting and she first reads it a day later (she was
