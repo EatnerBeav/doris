@@ -2163,7 +2163,10 @@ class _Run:
         self.ledger.close_offers(e.thread, "held")
         if notice is not None:
             self.notice(e, code, notice, f)
-        return self.close(e, "held", "hold:" + code[len("hold."):], why_)
+        # Their own first words on the held line, as on a held thread's: the digest quotes them, so
+        # the owner reads why a hold is a hold without opening anything else (Shane, Sun Nov 29).
+        said = {"quote": holds.held_mail_quote(e.msg.own_text)} if e.msg is not None and not e.sensitive else {}
+        return self.close(e, "held", "hold:" + code[len("hold."):], why_, **said)
 
     def notice(self, e, code, mid, f):
         msg = e.msg

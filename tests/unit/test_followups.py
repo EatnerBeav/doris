@@ -818,7 +818,7 @@ class Nudge(NudgeSetup):
         self.assertEqual(self.templates_sent(MARCUS), ["T2", "T9"])
         (_, t2), (_, t9) = self.sent(MARCUS)
         self.assertEqual(str(t9["To"]), MARCUS)
-        self.assertEqual(str(t9["Subject"]), "Re: Intro with Shane")
+        self.assertEqual(str(t9["Subject"]), "Re: Quick intro")
         self.assertEqual(str(t9["In-Reply-To"]), "<%s>" % MARCUS_KEY)
         self.assertEqual(str(t9["Auto-Submitted"]), "auto-replied")
         self.assertEqual(self.envelope("T9"), [[MARCUS, OWNER]])    # the owner on blind copy, as on every reply

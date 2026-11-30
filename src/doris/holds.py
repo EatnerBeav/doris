@@ -273,12 +273,25 @@ def _fit(text, limit):
     """The first characters of text, defanged, at most limit of them. Defanging adds brackets, so
     source characters are given up, in proportion, until the defanged text fits. Returns (shown,
     the source characters it shows)."""
-    n = limit
+    n = _before_a_mark(text, limit)
     out = defang(text[:n]).rstrip()
     while len(out) > limit:
-        n = max(0, min(n - 1, n * limit // len(out)))
+        n = _before_a_mark(text, max(0, min(n - 1, n * limit // len(out))))
         out = defang(text[:n]).rstrip()
     return out, text[:n]
+
+
+def _before_a_mark(text, n):
+    """n, or the start of the [redacted] or [meeting link] mark a cut at n would fall inside: a mark
+    is shown whole or not at all. Half a mark ("1222.[") reads as the sender's own text, which it is
+    not (found Sun Nov 29, when the digest began quoting each hold on one line)."""
+    for mark in (REDACTED, templates.LINK_SHOWN):
+        at = text.find(mark)
+        while at != -1:
+            if at < n < at + len(mark):
+                return at
+            at = text.find(mark, at + 1)
+    return n
 
 
 def safe_excerpt(text, limit, one_line=False):

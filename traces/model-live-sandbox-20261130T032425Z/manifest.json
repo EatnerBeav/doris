@@ -1,0 +1,30 @@
+{
+ "answers_written": "sandbox/answers.jsonl",
+ "command": "python3 -m doris demo",
+ "commit": "d0d4a201df99c6d049221a058128d41d24910323",
+ "cost_usd": 0.035372,
+ "counts": {
+  "errors": 0,
+  "handled": 13,
+  "held": 2,
+  "human_approvals": 0,
+  "messages": 15,
+  "model_calls": 9,
+  "sends": 9
+ },
+ "ended_utc": "2026-11-30T03:24:52Z",
+ "exit_code": 0,
+ "kind": "demo",
+ "mode": "sandbox",
+ "model": "claude-sonnet-5-5",
+ "model_source": "live",
+ "outcome": "pass",
+ "receipt_chain": {
+  "lines": 274,
+  "ok": true,
+  "reason": "ok"
+ },
+ "recorded_answers": 9,
+ "started_utc": "2026-11-30T03:24:25Z",
+ "where": "wide (our server), its own clone of main"
+}

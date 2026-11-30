@@ -541,7 +541,7 @@ class OwnerTemplatesTest(Base):
     def test_s2_demo_shape(self):
         slots = templates.empty_digest(utc(2026, 12, 2, 1, 0))
         slots.update(handled=13, held=2, holds=[{"name": "Elena Voss", "reason": "hold.no_model",
-                                                 "at": utc(2026, 12, 1, 21, 10)}],
+                                                 "at": utc(2026, 12, 1, 21, 10), "quote": ""}],
                      offered_to=["Priya Raman", "Sam Rivera"],
                      opted_out=[("jordan@quarry.example", 0), ("dana@fernhill.example", 1)],
                      suspicious=["Ken Ito"], quarantined=1, model_calls=9, cost_usd=0.0312, verified=True,
@@ -567,21 +567,25 @@ class OwnerTemplatesTest(Base):
         head = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
         slots = templates.empty_digest(utc(2026, 12, 2, 1, 0))
         slots.update(handled=5, held=3, verified=True, head=(250, head),
-                     holds=[{"name": "Marcus Lee", "reason": "hold.add_person", "at": utc(2026, 12, 1, 22, 20)}],
+                     holds=[{"name": "Marcus Lee", "reason": "hold.add_person", "at": utc(2026, 12, 1, 22, 20),
+                             "quote": "Great. Can you add my cofounder ana@brightlane[.]example to the invite?"}],
                      held_mail=[("Marcus Lee", "Any news on adding Ana?"), ("Rae Wolfe", "")],
                      booked=[{"name": "Marcus Lee", "start": utc(2026, 12, 3, 17, 0), "minutes": 30}],
-                     cancelled=[{"name": "Priya Raman", "start": utc(2026, 12, 2, 19, 0), "minutes": 45, "held": False},
-                                {"name": "Rae Wolfe", "start": utc(2026, 12, 3, 22, 0), "minutes": 30, "held": True},
-                                {"name": "Sam Rivera", "start": None, "minutes": None, "held": False}],
+                     cancelled=[{"name": "Priya Raman", "start": utc(2026, 12, 2, 19, 0), "minutes": 45, "held": False,
+                                 "why": "policy.move_cancel_offer"},
+                                {"name": "Rae Wolfe", "start": utc(2026, 12, 3, 22, 0), "minutes": 30, "held": True,
+                                 "why": None},
+                                {"name": "Sam Rivera", "start": None, "minutes": None, "held": False, "why": None}],
                      invites=(2, ["Dana Okafor", "Ops Weekly"]))
         self.assertEqual(templates.render("S2", slots).split("\n"), [
             "Handled 5, held 3, human approvals 0. Tue Dec 1",
             "Held for you:",
             "Marcus Lee, asks to add or write to another person, Tue Dec 1, 2:20 PM Pacific",
+            "  They wrote: 'Great. Can you add my cofounder ana@brightlane[.]example to the invite?'",
             "More mail on a held thread: Marcus Lee, 'Any news on adding Ana?'",
             "More mail on a held thread: Rae Wolfe",
             "Booked: Marcus Lee, Thu Dec 3, 9:00 AM Pacific, 30 min",
-            "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min",
+            "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min (they asked to move it; I offered times)",
             "Cancelled: Rae Wolfe, Thu Dec 3, 2:00 PM Pacific, 30 min (on a held thread: nothing sent to them)",
             "Cancelled: Sam Rivera",
             "Invites not opened: 2, from Dana Okafor, Ops Weekly",
@@ -619,7 +623,7 @@ class OwnerTemplatesTest(Base):
         slots = templates.empty_digest(utc(2026, 12, 2, 1, 0))
         self.assertEqual(slots["read_failures"], 0)
         slots.update(read_failures=3, held=1, holds=[{"name": "Elena Voss", "reason": "hold.no_model",
-                                                      "at": utc(2026, 12, 1, 21, 10)}], model_calls=2,
+                                                      "at": utc(2026, 12, 1, 21, 10), "quote": ""}], model_calls=2,
                      cost_usd=0.0048, verified=True)
         self.assertEqual(templates.render("S2", slots).split("\n"), [
             "Handled 0, held 1, human approvals 0. Tue Dec 1",

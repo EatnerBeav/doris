@@ -105,6 +105,15 @@ HOLD_REASONS = {
     # an unexpected error part way through one message (decision 69): an approved phrase, no new wording
     "hold.internal_error": "not something I handle, or I wasn't sure",
 }
+# The digest's "Cancelled" line says who asked, from the why code of the message her delete was for
+# (Shane, Sun Nov 29: "why was it cancelled"). A code not listed here adds nothing to the line.
+CANCEL_WHY = {
+    "policy.cancel_own": "they asked to cancel",
+    "policy.move_book_first": "they moved it",
+    "policy.resume_move": "they moved it",
+    "policy.move_cancel_offer": "they asked to move it; I offered times",
+    "policy.move_conflict": "they asked to move it; I offered times",
+}
 NO_NOTICE = frozenset({"hold.thread_held"})   # decision 3: later mail on a held thread goes to the digest only
 
 # The S1 starter reply (decision 114, call 4): the lines under the rule that the owner can send from
@@ -672,10 +681,13 @@ def _s2(s):
     if s["holds"]:
         lines.append("Held for you:")
         for item in s["holds"]:
-            if not isinstance(item, dict) or set(item) != {"name", "reason", "at"}:
-                raise TemplateError("each hold is {name, reason, at}")
+            if not isinstance(item, dict) or set(item) != {"name", "reason", "at", "quote"}:
+                raise TemplateError("each hold is {name, reason, at, quote}")
             lines.append("%s, %s, %s" % (_line(item["name"], "name"), reason_phrase(item["reason"]),
                                          fmt_pacific(_aware(item["at"], "at"))))
+            # Their own words, so he reads why from the digest alone ("" when her notice carried none).
+            if item["quote"] != "":
+                lines.append("  They wrote: '%s'" % _line(item["quote"], "quote", 200))
     # Decision 114, call 2. Mail that came in on a thread already held for him (no second notice goes):
     # who, and their first words, made safe like any quote.
     if not isinstance(s["held_mail"], (list, tuple)):
@@ -692,10 +704,14 @@ def _s2(s):
     for item in s["booked"]:
         lines.append("Booked: " + _meeting(item, ("name", "start", "minutes"), "booked"))
     for item in s["cancelled"]:
-        text = "Cancelled: " + _meeting(item, ("name", "start", "minutes", "held"), "cancelled")
+        text = "Cancelled: " + _meeting(item, ("name", "start", "minutes", "held", "why"), "cancelled")
         if not isinstance(item["held"], bool):
             raise TemplateError("held must be a bool")
-        lines.append(text + (" (on a held thread: nothing sent to them)" if item["held"] else ""))
+        if item["why"] is not None and not isinstance(item["why"], str):
+            raise TemplateError("why is a why code or None")
+        asked = CANCEL_WHY.get(item["why"])
+        lines.append(text + (" (on a held thread: nothing sent to them)" if item["held"]
+                             else " (%s)" % asked if asked else ""))
     for pair in s["also_asked"]:
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
             raise TemplateError("also_asked holds (name, question) pairs")

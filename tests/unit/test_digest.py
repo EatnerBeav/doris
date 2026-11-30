@@ -96,6 +96,43 @@ class BuildTest(unittest.TestCase):
         self.assertTrue(body.startswith("Handled 13, held 2, human approvals 0. Tue Dec 1\nHeld for you:\n"))
         self.assertTrue(body.endswith("Model calls 9, cost $0.0270. Receipts verify: yes."))
 
+    def test_a_hold_carries_the_senders_own_words_so_the_digest_says_why(self):
+        # Shane, Sun Nov 29: "That really doesn't tell me anything when it says held for you.. why is it held."
+        r = Receipts()
+        r.observed("1", "elena@harborline.example", "Elena Voss")
+        r.add("held", "1", {"quote": "What would you charge for a three-month pilot?"}, "hold.money",
+              ts="2026-12-01T21:10:00Z")
+        r.observed("2", "sam@ridgeway.example", "Sam Rivera")
+        r.add("held", "2", {}, "hold.no_model", ts="2026-12-01T21:20:00Z")      # no words on the line: none shown
+        r.observed("3", "ken@tallyhq.example", "Ken Ito")
+        r.add("held", "3", {"quote": "pay to\n4111 1111\n1111 1111"}, "hold.money", ts="2026-12-01T21:30:00Z")
+        s = digest.build(r.lines, NOW)
+        self.assertEqual([h["quote"] for h in s["holds"]], ["What would you charge for a three-month pilot?", "", ""])
+        self.assertEqual(templates.render("S2", s).split("\n")[1:6], [
+            "Held for you:",
+            "Elena Voss, money, legal or a complaint, Tue Dec 1, 1:10 PM Pacific",
+            "  They wrote: 'What would you charge for a three-month pilot?'",
+            "Sam Rivera, the model wasn't available, so I didn't read it, Tue Dec 1, 1:20 PM Pacific",
+            "Ken Ito, money, legal or a complaint, Tue Dec 1, 1:30 PM Pacific"])
+
+    def test_a_cancelled_meeting_says_who_asked(self):
+        # Shane, Sun Nov 29: "why was it cancelled". The why code of the message her delete was for.
+        for code, said in (("policy.cancel_own", " (they asked to cancel)"),
+                           ("policy.move_book_first", " (they moved it)"),
+                           ("policy.move_cancel_offer", " (they asked to move it; I offered times)"),
+                           ("policy.collision_reoffer", "")):
+            r = Receipts()
+            r.observed("1", "priya@northwind.example", "Priya Raman", "t-priya")
+            self.booking(r, "1", "doris-priya", "2026-12-02T19:00:00Z", "2026-12-02T19:45:00Z")
+            r.observed("2", "priya@northwind.example", "Priya Raman", "t-priya")
+            r.add("decided", "2", {"step": "plan", "thread": "t-priya"}, code)
+            self.removal(r, "2", "doris-priya")
+            s = digest.build(r.lines, NOW)
+            self.assertEqual(s["cancelled"], [{"name": "Priya Raman", "start": utc(2026, 12, 2, 19, 0), "minutes": 45,
+                                               "held": False, "why": code}], code)
+            self.assertIn("Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min" + said,
+                          templates.render("S2", s).split("\n"), code)
+
     def test_a_move_to_one_clear_time_leaves_nobody_waiting_to_pick(self):
         # ruling 7 as amended: the new time is booked, so no offer on the thread is still open
         for code in ("policy.move_book_first", "policy.resume_move"):
@@ -360,7 +397,7 @@ class BuildTest(unittest.TestCase):
         s = digest.build(r.lines, NOW)
         self.assertEqual(s["booked"], [{"name": "Marcus Lee", "start": utc(2026, 12, 3, 17, 0), "minutes": 30}])
         self.assertEqual(s["cancelled"], [{"name": "Priya Raman", "start": utc(2026, 12, 2, 19, 0), "minutes": 45,
-                                           "held": False}])
+                                           "held": False, "why": None}])
         body = templates.render("S2", s).split("\n")
         self.assertEqual(body[1:3], ["Booked: Marcus Lee, Thu Dec 3, 9:00 AM Pacific, 30 min",
                                      "Cancelled: Priya Raman, Wed Dec 2, 11:00 AM Pacific, 45 min"])
@@ -396,7 +433,7 @@ class BuildTest(unittest.TestCase):
         r.observed("9", "dana@fernhill.example", "Dana Okafor")
         self.removal(r, "9", "doris-old")
         s = digest.build(r.lines, NOW)
-        self.assertEqual(s["cancelled"], [{"name": "Dana Okafor", "start": None, "minutes": None, "held": False}])
+        self.assertEqual(s["cancelled"], [{"name": "Dana Okafor", "start": None, "minutes": None, "held": False, "why": None}])
         self.assertEqual(templates.render("S2", s).split("\n")[1], "Cancelled: Dana Okafor")
 
     def test_only_a_delete_that_landed_and_a_write_that_was_read_back_count(self):
