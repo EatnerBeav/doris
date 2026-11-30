@@ -1,0 +1,39 @@
+2026-11-30T02:08:40Z  Live. Every setting from the env file /root/doris-secrets/.env; model called live (claude-sonnet-5-5). She reads her own inbox every 10 minutes until `python3 -m doris stop`.
+2026-11-30T02:58:20Z  Halted: stop on the command line. The worker was dead 28 ms after the stop. Nothing in flight. Dropped 0 queued item(s). Run `python3 -m doris resume` to go on.
+her loop's receipts (run model-live-live-20261130T020840Z):
+2026-11-30T02:08:40Z  seq 1  run started: mode live, model claude-sonnet-5-5
+2026-11-30T02:08:47Z  seq 34  gate passed
+2026-11-30T02:08:49Z  seq 36  send S2 to the owner: handed_over
+2026-11-30T02:08:50Z  seq 38  her copy in Sent: found
+2026-11-30T02:20:06Z  seq 103  message read
+2026-11-30T02:20:08Z  seq 106  classified meeting_request
+2026-11-30T02:20:08Z  seq 107  decided plan
+2026-11-30T02:20:08Z  seq 112  gate passed
+2026-11-30T02:20:09Z  seq 114  calendar create: written
+2026-11-30T02:20:09Z  seq 119  gate passed
+2026-11-30T02:20:10Z  seq 121  send T1 to the sender: handed_over
+2026-11-30T02:20:11Z  seq 123  her copy in Sent: found
+2026-11-30T02:20:11Z  seq 124  follow-up filed: booking check, due 2026-12-08T19:00:00Z
+2026-11-30T02:20:12Z  seq 127  decided book
+2026-11-30T02:30:07Z  seq 164  message read
+2026-11-30T02:30:08Z  seq 167  decided file
+2026-11-30T02:40:07Z  seq 204  message read
+2026-11-30T02:40:09Z  seq 207  classified meeting_request
+2026-11-30T02:40:09Z  seq 208  decided plan
+2026-11-30T02:40:09Z  seq 211  gate passed
+2026-11-30T02:40:10Z  seq 213  send T2 to the sender: handed_over
+2026-11-30T02:40:11Z  seq 215  her copy in Sent: found
+2026-11-30T02:40:11Z  seq 216  follow-up filed: one nudge, due 2026-12-02T02:40:09Z
+2026-11-30T02:40:12Z  seq 219  decided offer
+2026-11-30T02:50:06Z  seq 256  message read
+2026-11-30T02:50:08Z  seq 259  classified pick
+2026-11-30T02:50:08Z  seq 260  decided plan
+2026-11-30T02:50:08Z  seq 265  gate passed
+2026-11-30T02:50:09Z  seq 267  calendar create: written
+2026-11-30T02:50:09Z  seq 272  gate passed
+2026-11-30T02:50:10Z  seq 274  send T1 to the sender: handed_over
+2026-11-30T02:50:11Z  seq 276  her copy in Sent: found
+2026-11-30T02:50:11Z  seq 277  follow-up filed: booking check, due 2026-12-02T19:30:00Z
+2026-11-30T02:50:12Z  seq 280  decided book
+2026-11-30T02:50:14Z  seq 283  follow-up closed: one nudge (offer answered or closed)
+2026-11-30T02:58:20Z  seq 284  halted: cli

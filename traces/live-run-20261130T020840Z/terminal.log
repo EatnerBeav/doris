@@ -1,0 +1,9 @@
+Live. Every setting from the env file /root/doris-secrets/.env; model called live (claude-sonnet-5-5). She reads her own inbox every 10 minutes until `python3 -m doris stop`.
+Sun Nov 29, 6:08 PM Pacific  Digest sent to the owner: Handled 31, held 9, human approvals 0.
+Sun Nov 29, 6:20 PM Pacific  wolf.whizz@fastmail.com: book. T1 sent (booking confirmation). One clear time, parser and model agree, and it is available: book. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0038.
+Sun Nov 29, 6:30 PM Pacific  wolf.whizz@fastmail.com: file. No reply to this kind of mail (list): filed.
+Sun Nov 29, 6:40 PM Pacific  wolf.whizz@fastmail.com: offer. T2 sent (times offered). No single clear time (condition B2 not met): offer times. Follow-up filed: one nudge Tue Dec 1, 6:40 PM Pacific if no reply by then. Model cost $0.0037.
+Sun Nov 29, 6:50 PM Pacific  wolf.whizz@fastmail.com: book. T1 sent (booking confirmation). A pick plus a question: book the pick, the question goes on the digest. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0037.
+Sun Nov 29, 6:50 PM Pacific  Follow-ups: 1 closed (offer answered or closed: 1). Still open: 12 booking checks.
+Halted: stop on the command line. The worker was dead 28 ms after the stop. Nothing in flight. Dropped 0 queued item(s). Run `python3 -m doris resume` to go on.
+Live trace kept in traces/live-run-20261130T020840Z: outcome pass.
