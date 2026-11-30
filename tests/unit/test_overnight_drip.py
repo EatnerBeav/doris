@@ -68,6 +68,19 @@ class Plan(unittest.TestCase):
                                  now, None if i == 0 else "<her@fastmail.com>", (), step.headers)
                 jmap._checked(raw, [OWNER], mid, WOLF, "test")      # raises when it would refuse
 
+    def test_the_dates_come_from_the_start_and_skip_busy_times(self):
+        # Night 1 started Sat Nov 28, 8 PM PT and asked for Tue Dec 8 at 10 AM; a night a day later,
+        # with that booking already on the calendar, asks for the next free fixed hour instead.
+        first = {t.key: t.steps[0].body for t in drip.make_plan(utc(2026, 11, 29, 4, 0))}
+        self.assertIn("Tuesday, December 8, 2026 at 10:00 AM Pacific", first["t01"])
+        busy = [(utc(2026, 12, 8, 18, 0), utc(2026, 12, 8, 18, 30)), (utc(2026, 12, 11, 22, 0), utc(2026, 12, 11, 22, 30))]
+        second = {t.key: t.steps[0].body for t in drip.make_plan(utc(2026, 11, 30, 3, 0), busy)}
+        self.assertIn("Tuesday, December 8, 2026 at 11:00 AM Pacific", second["t01"])
+        self.assertIn("Tuesday, December 8, 2026 at 11:00 AM Pacific", second["t05"])   # t05 still finds t01's
+        self.assertIn("Friday, December 11, 2026 at 3:00 PM PST", second["t19"])
+        later = {t.key: t.steps[0].body for t in drip.make_plan(utc(2026, 12, 10, 3, 0))}
+        self.assertNotIn("December 25", later["t19"])                                   # never a holiday
+
     def test_the_restart_threads_straddle_it(self):
         t18 = next(t for t in drip.PLAN if t.key == "t18")
         self.assertLess(t18.at_min, drip.RESTART_AT_MIN)

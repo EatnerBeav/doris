@@ -84,6 +84,10 @@ MIX = (
 SOAK_BOOKING = ("20261202T190000Z", "20261202T193000Z")
 
 
+# This mix's dates are its own (Dec 1 and 2), so its rehearsal keeps the clock they were written for.
+REHEARSAL_START = od._dt.datetime(2026, 11, 29, 4, 0, tzinfo=od.UTC)   # Sat Nov 28, 8:00 PM Pacific
+
+
 class MixDrip(od.Drip):
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("plan", MIX)
@@ -125,7 +129,7 @@ def rehearse(log, hours=4):
     try:
         _seed(tmp)
         with _mix():
-            tally, _restart = od.rehearse(log, workdir=tmp, hours=hours)
+            tally, _restart = od.rehearse(log, workdir=tmp, hours=hours, start=REHEARSAL_START)
         return tally
     finally:
         shutil.rmtree(tmp, True)
