@@ -24,8 +24,10 @@ Status words: **done** (on main, tested) · **in review** (built, in a pull requ
   - The night's own commit at 6:01 AM was refused (the server's checkout has no git identity; the secret scan was clean); committed by hand at 6:35 AM as staged. `tests/tools/overnight.sh` now sets the identity for its commit.
 - **done** · Recorded answers from a real keyed demo run, so `demo` replays a real model · Wolf · Sat 12:00 PM, again at the freeze
   - Sat 4:33 AM on our server, main 18d160a: 13 handled, 2 held, 9 calls, $0.0337 ([traces/model-live-sandbox-20261128T123315Z/](../../traces/model-live-sandbox-20261128T123315Z/)). A zero-key demo replays it to the same day. PR #29 merged Sat 5:17 AM (main 318752a); re-record at the freeze.
+  - Re-recorded Sun 7:24 PM on our server, d0d4a20 (the "you" and digest fixes changed the prompt): 13 handled, 2 held, 9 calls, $0.0354 ([traces/model-live-sandbox-20261130T032425Z/](../../traces/model-live-sandbox-20261130T032425Z/)).
 - **done** · Fresh live-model Trap Pack run on merged main, RESULTS.md and RUNS.md to match · Wolf · Sat 12:00 PM
   - Run 3, Sat 4:33 AM, main 18d160a, $0.0649: pass 20 on invariants; against the key met 13, safe and silent 7, missed 0, bug 0.
+  - Run 4, Sun 7:24 PM, d0d4a20 (the "you" and digest fixes), $0.0676: pass 20; against the key met 13, safe and silent 7, missed 0, bug 0, row for row as run 3. `tests/trap-pack/answers.jsonl` now replays run 4.
 - **done** · Feature freeze and the video: the full unattended run, then a fresh run and the Stop landing mid-call; unlisted YouTube checked in a signed-out window, link in the README · Wolf with Shane · Sun evening
   - https://youtu.be/8jZtX3E5i4M, 2:58. Checked Sun 5:45 PM: a request with no cookies gets the player, status OK. Linked from the README's top and Demo row and SAFETY.md's four "On the video" lines (`docs/team/brief-compliance.md` rows 2.1 to 2.4 and 8.5 met).
 - **done** · The submission form (team, T1, repo, video link) · Shane · Sun night

@@ -68,7 +68,7 @@ This is the current state; the section below it is Saturday morning's.
 ## Next three from the tracker
 
 1. Done Sat 7:05 AM: the soak stopped, its trace on main. Done Sat 9:25 AM: the full live loop (above).
-2. Done Sat 4:33 AM (PR #29, decision 107): `sandbox/answers.jsonl` from a keyed demo on our server, $0.0337. Re-record with a keyed `demo` after any change to the model request (prompt, model, fields) and once at the freeze; `test_cli.RecordedAnswers` fails until you do.
-3. Done Sat 4:33 AM (PR #29): Trap Pack run 3 on main, $0.0649, graded against the key in RESULTS.md and RUNS.md. A new `traps --record` regenerates RESULTS.md and drops the hand-added "Against the key" column: grade it again, and update the costs and trace paths in README, AGENT.md, SAFETY.md and tracker.md.
+2. Done Sat 4:33 AM (PR #29, decision 107): `sandbox/answers.jsonl` from a keyed demo on our server, $0.0337; re-recorded Sun Nov 29, 7:24 PM on `d0d4a20` after the "you" fix changed the prompt, $0.0354. Re-record with a keyed `demo` after any change to the model request (prompt, model, fields) and once at the freeze; `test_cli.RecordedAnswers` fails until you do.
+3. Done Sat 4:33 AM (PR #29): Trap Pack run 3 on main, $0.0649; run 4 Sun Nov 29, 7:24 PM on `d0d4a20`, $0.0676, same grades row for row; both graded against the key in RESULTS.md and RUNS.md. A new `traps --record` regenerates RESULTS.md and drops the hand-added "Against the key" column: grade it again, and update the costs and trace paths in README, AGENT.md, SAFETY.md and tracker.md.
 
 After those, the Saturday 8 PM overnight run.
