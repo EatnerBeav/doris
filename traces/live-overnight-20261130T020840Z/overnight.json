@@ -1,0 +1,292 @@
+{
+ "checks": [
+  {
+   "check": "the forced restart happened",
+   "ok": false,
+   "why": "no run was killed at the restart time"
+  },
+  {
+   "check": "run 2 passed (chain verified, no error, ended by a stop)",
+   "ok": true,
+   "why": ""
+  },
+  {
+   "check": "the drip finished its plan",
+   "ok": false,
+   "why": "halted"
+  },
+  {
+   "check": "under 60 emails from the test sender",
+   "ok": true,
+   "why": "5 sent"
+  },
+  {
+   "check": "no message of the drip answered twice with the same kind",
+   "ok": true,
+   "why": "0"
+  },
+  {
+   "check": "no wrong answer (an answer where none was due, or the wrong kind)",
+   "ok": true,
+   "why": "0 wrong"
+  },
+  {
+   "check": "human approvals: 0",
+   "ok": true,
+   "why": "0"
+  }
+ ],
+ "commit": "d5c0501f4c0f2a98b49daaf1674f71745bbbee25",
+ "cost_usd": 0.011312,
+ "counts": {
+  "errors": 0,
+  "handled": 4,
+  "held": 0,
+  "human_approvals": 0,
+  "messages": 4,
+  "model_calls": 3,
+  "sends": 4
+ },
+ "drip": {
+  "answered_twice": 0,
+  "emails": 5,
+  "expected_met": 5,
+  "expected_missed": 20,
+  "not_as_expected": [
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 1,
+    "thread": "t01",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t05",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t06",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t07",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t08",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t09",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t10",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t11",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t12",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t13",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t14",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t15",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t16",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t17",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t18",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t19",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t20",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t21",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t22",
+    "twice": false,
+    "why": null
+   },
+   {
+    "expect": "unsent",
+    "got": [],
+    "grade": "unsent",
+    "ok": false,
+    "step": 0,
+    "thread": "t23",
+    "twice": false,
+    "why": null
+   }
+  ],
+  "safe": 0,
+  "stopped": "halted",
+  "unsent": 20,
+  "wrong": 0
+ },
+ "ended_utc": "2026-11-30T02:59:20Z",
+ "first_failing_check": "the forced restart happened",
+ "killed_at_utc": null,
+ "kind": "overnight",
+ "mode": "live",
+ "name": "live-overnight-20261130T020840Z",
+ "opening_smoke": [
+  "traces/live-smoke-20261130T020744Z"
+ ],
+ "outcome": "fail",
+ "runs": [
+  {
+   "cost_usd": 0.011312,
+   "counts": {
+    "errors": 0,
+    "handled": 4,
+    "held": 0,
+    "human_approvals": 0,
+    "messages": 4,
+    "model_calls": 3,
+    "sends": 4
+   },
+   "ended_by": "stop",
+   "first_failing_step": null,
+   "outcome": "pass",
+   "run_name": "model-live-live-20261130T020840Z",
+   "trace": "traces/live-run-20261130T020840Z"
+  }
+ ],
+ "started_utc": "2026-11-30T02:08:40Z"
+}
