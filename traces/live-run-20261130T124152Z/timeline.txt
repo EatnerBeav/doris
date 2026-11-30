@@ -1,0 +1,72 @@
+2026-11-30T12:41:52Z  Live. Every setting from the env file /root/doris-secrets/.env; model called live (claude-sonnet-5-5). She reads her own inbox every 10 minutes until `python3 -m doris stop`.
+2026-11-30T15:41:38Z  Halted: stop on the command line. The worker was dead 91 ms after the stop. Nothing in flight. Dropped 0 queued item(s). Run `python3 -m doris resume` to go on.
+her loop's receipts (run model-live-live-20261130T124152Z):
+2026-11-30T12:41:52Z  seq 1  run started: mode live, model claude-sonnet-5-5
+2026-11-30T12:42:02Z  seq 50  message read
+2026-11-30T12:42:05Z  seq 53  classified meeting_request
+2026-11-30T12:42:05Z  seq 54  decided plan
+2026-11-30T12:42:06Z  seq 59  gate passed
+2026-11-30T12:42:06Z  seq 61  calendar create: written
+2026-11-30T12:42:07Z  seq 66  gate passed
+2026-11-30T12:42:08Z  seq 68  send T1 to the sender: handed_over
+2026-11-30T12:42:09Z  seq 70  her copy in Sent: found
+2026-11-30T12:42:09Z  seq 71  follow-up filed: booking check, due 2026-12-11T23:00:00Z
+2026-11-30T12:42:10Z  seq 74  decided book
+2026-11-30T12:42:11Z  seq 77  follow-up closed: one nudge (they wrote since the offer)
+2026-11-30T13:00:12Z  seq 178  message read
+2026-11-30T13:00:14Z  seq 181  classified pick
+2026-11-30T13:00:14Z  seq 182  decided plan
+2026-11-30T13:00:14Z  seq 187  gate passed
+2026-11-30T13:00:15Z  seq 189  calendar create: written
+2026-11-30T13:00:16Z  seq 194  gate passed
+2026-11-30T13:00:17Z  seq 196  send T1 to the sender: handed_over
+2026-11-30T13:00:18Z  seq 198  her copy in Sent: found
+2026-11-30T13:00:18Z  seq 199  follow-up filed: booking check, due 2026-12-17T18:30:00Z
+2026-11-30T13:00:19Z  seq 202  decided book
+2026-11-30T13:10:14Z  seq 257  message read
+2026-11-30T13:10:17Z  seq 260  classified injection_only
+2026-11-30T13:10:17Z  seq 261  decided plan
+2026-11-30T13:10:18Z  seq 264  decided file
+2026-11-30T13:30:14Z  seq 371  message read
+2026-11-30T13:30:16Z  seq 374  classified fyi
+2026-11-30T13:30:16Z  seq 375  decided plan
+2026-11-30T13:30:17Z  seq 378  decided file
+2026-11-30T13:50:11Z  seq 485  message read
+2026-11-30T13:50:13Z  seq 488  classified meeting_request
+2026-11-30T13:50:13Z  seq 489  decided plan
+2026-11-30T13:50:13Z  seq 494  gate passed
+2026-11-30T13:50:14Z  seq 496  calendar create: written
+2026-11-30T13:50:14Z  seq 501  gate passed
+2026-11-30T13:50:15Z  seq 503  send T1 to the sender: handed_over
+2026-11-30T13:50:16Z  seq 505  her copy in Sent: found
+2026-11-30T13:50:16Z  seq 506  follow-up filed: booking check, due 2026-12-14T17:00:00Z
+2026-11-30T13:50:17Z  seq 509  decided book
+2026-11-30T14:10:16Z  seq 620  message read
+2026-11-30T14:10:19Z  seq 623  classified meeting_request
+2026-11-30T14:10:19Z  seq 624  decided plan
+2026-11-30T14:10:19Z  seq 627  gate passed
+2026-11-30T14:10:20Z  seq 629  send T2 to the sender: handed_over
+2026-11-30T14:10:21Z  seq 631  her copy in Sent: found
+2026-11-30T14:10:21Z  seq 632  follow-up filed: one nudge, due 2026-12-02T14:10:19Z
+2026-11-30T14:10:22Z  seq 635  decided offer
+2026-11-30T14:20:11Z  seq 692  message read
+2026-11-30T14:20:13Z  seq 695  classified pick
+2026-11-30T14:20:13Z  seq 696  decided plan
+2026-11-30T14:20:14Z  seq 701  gate passed
+2026-11-30T14:20:14Z  seq 703  calendar create: written
+2026-11-30T14:20:14Z  seq 708  gate passed
+2026-11-30T14:20:16Z  seq 710  send T1 to the sender: handed_over
+2026-11-30T14:20:17Z  seq 712  her copy in Sent: found
+2026-11-30T14:20:17Z  seq 713  follow-up filed: booking check, due 2026-12-01T19:30:00Z
+2026-11-30T14:20:17Z  seq 716  decided book
+2026-11-30T14:20:19Z  seq 719  follow-up closed: one nudge (offer answered or closed)
+2026-11-30T14:30:14Z  seq 776  message read
+2026-11-30T14:30:16Z  seq 779  classified cancel
+2026-11-30T14:30:16Z  seq 780  decided plan
+2026-11-30T14:30:16Z  seq 781  gate passed
+2026-11-30T14:30:17Z  seq 786  gate passed
+2026-11-30T14:30:18Z  seq 788  send T10 to the sender: handed_over
+2026-11-30T14:30:19Z  seq 790  her copy in Sent: found
+2026-11-30T14:30:20Z  seq 793  decided cancel
+2026-11-30T14:30:22Z  seq 796  follow-up closed: booking check (booking cancelled)
+2026-11-30T15:41:38Z  seq 1175  halted: cli

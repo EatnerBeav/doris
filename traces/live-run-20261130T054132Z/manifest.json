@@ -1,0 +1,41 @@
+{
+ "commit": "4ce88e4a22e5596b52ab32011dec42f22afe375c",
+ "cost_usd": 0.113052,
+ "counts": {
+  "errors": 0,
+  "handled": 23,
+  "held": 8,
+  "human_approvals": 0,
+  "messages": 31,
+  "model_calls": 29,
+  "sends": 26
+ },
+ "ended_by": "the planned forced restart: kill -9 of the run and its worker, no stop asked",
+ "ended_utc": "2026-11-30T12:41:47Z",
+ "exit_code": null,
+ "files": [
+  "manifest.json",
+  "receipts.jsonl",
+  "terminal.log",
+  "timeline.txt"
+ ],
+ "first_failing_step": null,
+ "killed_at_utc": "2026-11-30T12:41:47Z",
+ "kind": "run",
+ "mode": "live",
+ "model": "claude-sonnet-5-5",
+ "outcome": "pass",
+ "overnight": "live-overnight-20261130T054132Z",
+ "receipt_chain": {
+  "lines": 2499,
+  "ok": false,
+  "reason": "no closing line: it ends at seq 2499 with result line, not a summary or halted line, so lines may be cut from the end (or the run never finished)"
+ },
+ "receipt_chain_to_the_kill": {
+  "lines": 2499,
+  "ok": true,
+  "reason": "ok"
+ },
+ "run_name": "model-live-live-20261130T054132Z",
+ "started_utc": "2026-11-30T05:41:32Z"
+}
