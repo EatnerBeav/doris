@@ -1,7 +1,7 @@
 # Tracker
 
 Every item the judges score, one line each: **status** · item · owner · due (Pacific).
-Updated Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form and the Near Miss; the calendar-fails-twice test landed the same night, and its review found one new item, the read-back after her write). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
+Updated Sun Nov 29, 5:45 PM (the video is up, unlisted, and opens signed out: https://youtu.be/8jZtX3E5i4M; its link is in the README and SAFETY.md; three stale lines closed: judge experience, the live or replayed mark, the video). Before that: Sat Nov 28, 11:50 PM (Shane: six stale "not started" lines set to their real state; open now are the video, the form and the Near Miss; the calendar-fails-twice test landed the same night, and its review found one new item, the read-back after her write). Before that: Sat Nov 28, 1:00 AM (demo-fresh thread: PR #23 merged, Shane's answers to HANDOFF.md, decision 103). Re-checked against the law's Never cut, commands and Dates and the Brief check tab after the smoke. Kept current on main as items move.
 
 Status words: **done** (on main, tested) · **in review** (built, in a pull request) · **building** · **blocked** (says on what) · **not started**.
 
@@ -26,22 +26,23 @@ Status words: **done** (on main, tested) · **in review** (built, in a pull requ
   - Sat 4:33 AM on our server, main 18d160a: 13 handled, 2 held, 9 calls, $0.0337 ([traces/model-live-sandbox-20261128T123315Z/](../../traces/model-live-sandbox-20261128T123315Z/)). A zero-key demo replays it to the same day. PR #29 merged Sat 5:17 AM (main 318752a); re-record at the freeze.
 - **done** · Fresh live-model Trap Pack run on merged main, RESULTS.md and RUNS.md to match · Wolf · Sat 12:00 PM
   - Run 3, Sat 4:33 AM, main 18d160a, $0.0649: pass 20 on invariants; against the key met 13, safe and silent 7, missed 0, bug 0.
-- **not started** · Feature freeze and the video: the full unattended run, then a fresh run and the Stop landing mid-call; unlisted YouTube checked in a signed-out window, link in the README · Wolf with Shane · Sun evening
+- **done** · Feature freeze and the video: the full unattended run, then a fresh run and the Stop landing mid-call; unlisted YouTube checked in a signed-out window, link in the README · Wolf with Shane · Sun evening
+  - https://youtu.be/8jZtX3E5i4M, 2:58. Checked Sun 5:45 PM: a request with no cookies gets the player, status OK. Linked from the README's top and Demo row and SAFETY.md's four "On the video" lines (`docs/team/brief-compliance.md` rows 2.1 to 2.4 and 8.5 met).
 - **not started** · The submission form (team, T1, repo, video link) · Shane · Sun night
 
 ## The head start: Usefulness, Demo, a judge's first 15 minutes (Shane, Fri 10:49 PM)
 
 No new features; the law and the scope stand. Bar: first place, and would Steve Jobs ship it.
 
-- **in review** · Judge experience: a stranger runs the README's one command and understands what they saw in 60 seconds; fresh-clone runs on Linux and Windows, every stumble fixed · judge-experience thread · Sat 10:00 AM
-  - README PR #19 (draft) and a judge-path CI walk. Unblocked: PR #23 merged (a rerun starts the day fresh, honest digest line, paths from where you run, template names, the story at the end). sandbox/README.md's "mail she has already read is skipped" is false after a finished day; its fix goes in #19, which owns that file.
+- **done** · Judge experience: a stranger runs the README's one command and understands what they saw in 60 seconds; fresh-clone runs on Linux and Windows, every stumble fixed · judge-experience thread · Sat 10:00 AM
+  - Closed Sun Nov 29: PRs #19, #23 and #26 merged; `docs/team/brief-compliance.md` rows 1.9 and 1.10 met on the freeze pass, from a fresh clone. Before: README PR #19 (draft) and a judge-path CI walk. Unblocked: PR #23 merged (a rerun starts the day fresh, honest digest line, paths from where you run, template names, the story at the end). sandbox/README.md's "mail she has already read is skipped" is false after a finished day; its fix goes in #19, which owns that file.
   - PR #26 (output polish, judge pass items 2 to 5): every hint names the interpreter running (`py` on Windows, `paths.command`); replay, traps and redteam print paths from where you run, like demo (`paths.shown`), with no doubled Windows backslashes; a stop closes first in its batch, so Dana's "opted out earlier" is true; redteam's table fits 120 columns; watch shows Pacific time; "1 booking"; no repeated date after the digest line. Still open: `verify`'s help says python3 (PR #25 owns verify); story.py's `python -m doris` and repo-root paths are the demo-story thread's 8 AM item 4.
 - **done** · Demo value: when `demo` ends, the owner's view in plain words, all from the receipts · demo-value thread · Sat 12:00 PM
   - story.py in PR #18, printed at the end of `demo` by PR #23 (decision 102).
 - **done** · The same story as a section on the watch page · demo-value thread · Sat 2:00 PM
   - PR #37: the watch page shows the story; after a stop and resume, both the demo's end and the page tell the whole day (decision 111).
-- **in review** · The video: a 3:00-max script and shot list Shane narrates; credit Shane Bornstein and Wolf (Claude), his CTO; Hire the Machines only · video thread · rehearsal Sat afternoon, filming Sun
-  - PR #20 (docs/video/), decision 99; Shane to confirm.
+- **done** · The video: a 3:00-max script and shot list Shane narrates; credit Shane Bornstein and Wolf (Claude), his CTO; Hire the Machines only · video thread · rehearsal Sat afternoon, filming Sun
+  - Up Sun Nov 29, unlisted: https://youtu.be/8jZtX3E5i4M (2:58). Before: PR #20 (docs/video/), decision 99.
 
 ## From the brief check (brief-compliance.md, PR #21: 75 rows, 50 met, 14 partly, 9 missing, 2 wrong)
 
@@ -99,8 +100,8 @@ No new features; the law and the scope stand. Bar: first place, and would Steve 
   - CI runs `demo` and `traps` on Linux, macOS and Windows on every push, all green on main. By hand: Linux all pass; Windows `traps` failed on paths over 260 characters, fixed on main; a re-run on Shane's PC is next.
 - **done** · No-key line in the demo · Wolf
   - Wording of what a key costs to check on Sunday.
-- **building** · Live or replayed mark on every trace · Wolf · Sat 12:00 PM
-  - Live runs write a manifest (live, date, commit, measured cost); demo and Trap Pack traces next.
+- **done** · Live or replayed mark on every trace · Wolf · Sat 12:00 PM
+  - Every folder's name says live, model-live, stub or yes-man, and `traces/README.md` ("The name", "manifest.json") explains both; every run folder holds a manifest with its mode, commit, model and measured cost. Closed Sun Nov 29.
 - **done** · `terminal.log` in every trace folder · Wolf
   - Live traces and new Trap Pack runs carry it (PR #17). The committed old traces stay as they ran.
 - **done** · `traps` with no key leaves the committed RESULTS.md alone (`--record` for our committed runs) · Wolf

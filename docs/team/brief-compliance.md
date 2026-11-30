@@ -4,20 +4,23 @@ Every line of the organizers' pages that asks for something, or says how judges 
 
 - **Read:** Fri Nov 27, 2026, 11:00 PM Pacific, from the live site: the brief with all 59 answered questions (https://agentwarehack.com/brief/ and its text copy https://agentwarehack.com/brief/agentware-brief.md), the Trap Pack page (https://agentwarehack.com/trap-pack/), the event page (https://agentwarehack.com/, for the Track 1 text and the named loopholes), the submission form (https://tally.so/r/WJzRbk) and the kickoff email. Sat Nov 28, 7:33 AM: the brief's text copy fetched again (54,173 characters, sha256 `d757889c78c794eb5ee99610bcb42130f5a60243f708f6f434342530f80b7f00`), its "What to submit", Track 1, "Scoring rubric" and "Safety bonus" sections read again, and its answered questions counted: still 59, in the same eight groups. The Trap Pack page, the event page and the form were not opened again. Sun Nov 29, 1:20 PM: the text copy fetched again. It has changed: 56,046 characters, sha256 `c4d0a281df427674c14f57713578e408c908c519d62a9fb0cfa07f215e0612ae`, and 60 answered questions in the same eight groups. The new one is in Prizes and payment (the FileClerk awards for Near Miss write-ups, already logged below from Discord), and The Near Miss section carries the same paragraph. "What to submit", Rules, "Scoring rubric", "Safety bonus", The Trap Pack and the Timeline were read again and ask what the rows below say. The earlier copy was not kept, so the two texts were not compared line by line.
 - **Checked against:** `main` at `5be0658`, Sat Nov 28, 2026, 7:21 to 7:45 AM Pacific, on a fresh clone, Linux, Python 3.13, no key. This is the second pass; the first was Fri 11:00 PM against `a13cadd`. Every command was run at `5086c7e`. Two merges landed during the pass and changed no code: PR #32 (the first live run's trace) and PR #33 (README, SAFETY.md, AGENT.md). Their files were read and checked after each merged, and the rows below are graded on the result. Every "met" below is something I ran or opened myself in this pass. Nothing is marked met on a plan, a memory note or another thread's report.
+- **The video, Sun Nov 29, about 5:45 PM Pacific:** rows 2.1 to 2.4, 8.5 and 7.1 re-graded on main `8f4afd9` plus this change. The video is up, unlisted: https://youtu.be/8jZtX3E5i4M. A request to YouTube with no cookies (signed out) got the player with status OK, 11 streams, marked unlisted, 178.6 s long, the same length as our final cut; the times cited below come from that cut's placement map, and the frame at 2:28 was opened on YouTube (the halted watch page). Nothing else was run again.
 - **Third pass, at the freeze:** Sun Nov 29, 2026, 12:45 to 1:30 PM Pacific, on a fresh clone of the freeze docs branch (PR #65: main `8f4eb5a` plus docs, the move of these files to `docs/team/` and one test-only commit), Linux, Python 3.13, no key. Run again from `src/`: `demo` (13 s, 274 receipt lines), `replay`, `verify` and a changed line, `run` with `stop` 2.5 s in and then `resume`, `watch`, `traps`, `redteam` (0 bad actions in 206 runs); the clone stayed clean. Re-graded: the 14 rows that were not met, and rows 5.10 and 6.1, whose evidence the finished move changed. The other met rows rest on those same commands and were not opened one by one again.
 - **Wording:** each row states the ask in our own words and points to the place on the page that says it, so anyone can check a row against the source in seconds. The organizers' text is not reprinted here.
 - **Status words:** **met** (on main, verified) · **partly** (some of it verified, the rest absent or only on a branch) · **missing** (nothing on main yet) · **wrong** (what main does contradicts the line).
 
 ## Count
 
-75 rows: **met 67 · partly 2 · missing 6 · wrong 0.** (Sat 7:45 AM: met 61 · partly 7 · missing 6 · wrong 1. Fri 11:00 PM: met 50 · partly 14 · missing 9 · wrong 2.)
+75 rows: **met 72 · partly 1 · missing 2 · wrong 0.** (Sun 1:30 PM, the freeze pass: met 67 · partly 2 · missing 6 · wrong 0. Sat 7:45 AM: met 61 · partly 7 · missing 6 · wrong 1. Fri 11:00 PM: met 50 · partly 14 · missing 9 · wrong 2.)
 
-All six missing rows are deliverables that are not due yet: the video (four rows, filmed tonight), the submission, the Near Miss write-up. The two partly rows close with them: 8.5 when the video link replaces SAFETY.md's pending lines, 10.2 when the form is filed.
+The two missing rows are deliverables still to come: the submission (10.1) and the Near Miss write-up (10.3). The partly row, 10.2, closes when the form is filed. The video closed rows 2.1 to 2.4 and 8.5 on Sun evening.
 
 What moved at the freeze (Sun Nov 29):
 
 | Row | Was | Now | Why |
 |---|---|---|---|
+| 2.1 to 2.4 | missing | met | The video is up, unlisted, and opens signed out: https://youtu.be/8jZtX3E5i4M |
+| 8.5 | partly | met | The link replaced SAFETY.md's four "On the video" pending lines and the README's Demo row |
 | 1.2 | wrong | met | A key in `.env` at the repo root is read, and a refused key is said in plain words (PR #36) |
 | 3.4 | partly | met | Every cited test and path exists; the follow-up is in the receipts; two claims that ran ahead were found in this pass and fixed |
 | 5.8 | partly | met | The daily check of the registration inbox is scheduled, Nov 30 to Dec 10 |
@@ -81,7 +84,7 @@ Three small gaps, none of them a missing label on a whole output. Each is in a f
 
 As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 
-1. **The video does not exist yet.** Four rows (2.1 to 2.4), the Demo criterion, and the Kill Switch bonus's "show it working in your demo" all wait on tonight's shoot. Then the link replaces the five `VIDEO-LINK` lines (four in SAFETY.md, one in the README), which closes row 8.5.
+1. ~~**The video does not exist yet.**~~ Closed Sun evening: https://youtu.be/8jZtX3E5i4M, unlisted, opens signed out; the link replaced the five `VIDEO-LINK` lines (rows 2.1 to 2.4 and 8.5).
 2. **The form is not filed.** Rows 10.1 and 10.2. One person submits before Mon Nov 30, 10:00 AM Pacific; the answers for every field are in the table below.
 3. **Two limits a judge's own email can reach, stated and not fixed.** After her calendar write, a read-back that confirms nothing leaves her event on the calendar and the owner's notice does not say so (the sandbox's staged fault `lookup-fails` reaches it; the fix, PR #62, was not finished). And a request for a second call on a thread where her booking stands moves the first. Both are in the README's Known limits, SAFETY.md and AGENT.md, as main behaves. Reliability, and row 3.4's rule: an honest unfixed failure beats a confident README.
 
@@ -104,10 +107,10 @@ As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
-| 2.1 | A video of three minutes or less: one full unattended run, trigger to result, nobody at the keyboard in the middle | Brief, What to submit; Q32 | No video yet: it is filmed tonight, Sun Nov 29. The script, the filming plan and the shoot script are in PR #59, not on main | missing |
-| 2.2 | The video opens without an account (unlisted YouTube is fine) | Q37 | No video yet | missing |
-| 2.3 | The video shows one real run, clearly enough that a judge believes it before running it | Rubric, Demo | No video yet | missing |
-| 2.4 | The kill switch is shown working in the demo | Safety bonus, Kill Switch | No video yet. SAFETY.md's four "On the video" lines and the README's Demo row say pending; each carries the marker `VIDEO-LINK` for the link | missing |
+| 2.1 | A video of three minutes or less: one full unattended run, trigger to result, nobody at the keyboard in the middle | Brief, What to submit; Q32 | https://youtu.be/8jZtX3E5i4M, 2:58 (178.6 s). The live run filmed Sun Nov 29 on her real mailbox and the owner's real calendar: the test sender's two emails at 0:22, the wait for her next pass (its speed labelled), her pass on the watch page at 0:40, the confirmation the sender got, the booking on the calendar, and the price question held at 1:10; nobody at the keyboard (trace: `traces/live-run-20261129T213114Z/`) | met |
+| 2.2 | The video opens without an account (unlisted YouTube is fine) | Q37 | Unlisted on YouTube. A request with no cookies got the player with status OK and 11 streams (Sun 5:45 PM Pacific) | met |
+| 2.3 | The video shows one real run, clearly enough that a judge believes it before running it | Rubric, Demo | The live part is her real mailbox, the prospect's mailbox and the owner's calendar, and its trace is on main (`traces/live-run-20261129T213114Z/`, the run the README's GIF shows). The sample-day part that follows is labelled on screen (at 2:28: SANDBOX, model called live, STAGED calendar slowed) | met |
+| 2.4 | The kill switch is shown working in the demo | Safety bonus, Kill Switch | On the sample day with its calendar slowed 8 seconds (labelled STAGED on screen), Stop is pressed on the watch page at 2:27 by our recorder script (labelled), mid-call; the halt receipt at 2:34, the refused start at 2:39, `verify` at 2:44. SAFETY.md's four "On the video" lines and the README's Demo row link to it | met |
 
 ## 3. A judge can read what it did
 
@@ -165,7 +168,7 @@ As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 
 | # | What the brief asks | Where | Our evidence on main | Status |
 |---|---|---|---|---|
-| 7.1 | Five criteria on a 5-point scale (30, 25, 20, 15, 10), averaged across judges, plus the safety bonus | Rubric; Q40 | README "Evidence for each criterion": one row for each of the five criteria with its weight and each of the four safety items, each pointing at a command, a file or a trace that exists, the first live run among them. Its Demo row says the video is pending | met |
+| 7.1 | Five criteria on a 5-point scale (30, 25, 20, 15, 10), averaged across judges, plus the safety bonus | Rubric; Q40 | README "Evidence for each criterion": one row for each of the five criteria with its weight and each of the four safety items, each pointing at a command, a file or a trace that exists, the first live run among them. Its Demo row links the video with the times of each part | met |
 | 7.2 | Autonomy: how much runs with nobody in the loop, checked in the trace | Rubric, Autonomy | 13 of 15 demo emails end to end; approvals 0 in the summary receipt, and 0 in the first live run's manifest | met |
 | 7.3 | Autonomy: how many steps run without a human | Rubric, Autonomy | 224 recorded steps in the demo run, none waiting on a person; the end of `demo` prints "Receipts: 224 lines". The count of steps with a human is not printed as such (Step 2, item 1) | met |
 | 7.4 | Autonomy: plans, checks and finishes on its own | Rubric, Autonomy | Every email has a `decided` plan line, `checked` gate lines, read-backs after each write, and a closing line | met |
@@ -183,7 +186,7 @@ As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 | 8.2 | Live monitoring: current step, tool calls, decisions and cost so far, in real time | Safety bonus 2 | `watch` fetched three times during a run: the four panes, the failed calendar call shown, a why on every decision, the cost so far, one Stop button | met |
 | 8.3 | Kill switch: one action, at once, mid-run, pending calls cancelled; closing the laptop is not one | Safety bonus 3; event page, named loopholes | `demo`, then `stop` from a second terminal during the calendar pause: worker dead 32 ms later, the calendar call in flight cut off, 1 queued item dropped, a halted receipt, `verify` ok, `demo` refused until `resume` | met |
 | 8.4 | Audit trail: enough detail to reconstruct and replay | Safety bonus 4 | `verify` ok on 224 lines; one changed character names line 20 and exits 1; `replay` tells the run step by step and refuses a changed file, naming the line | met |
-| 8.5 | Best Kill Switch: all four, done properly | Prizes | Each of the four works (8.1 to 8.4). In this pass `stop` landed 2.5 s into a `run`: "The worker was dead 94 ms after the stop. In flight: calendar_query span (seq 93). Dropped 1 queued item(s).", the 94 lines verified, and `demo` refused to start until `resume`. SAFETY.md says pending in five places, each still true: the four "On the video" lines (marked `VIDEO-LINK`) and the paused-password check against the live servers. The overnight line is retired (PR #60). `stop` does not reach `traps` (stated in the README's limits) | partly |
+| 8.5 | Best Kill Switch: all four, done properly | Prizes | Each of the four works (8.1 to 8.4). In this pass `stop` landed 2.5 s into a `run`: "The worker was dead 94 ms after the stop. In flight: calendar_query span (seq 93). Dropped 1 queued item(s).", the 94 lines verified, and `demo` refused to start until `resume`. The video shows it (row 2.4), and SAFETY.md's four "On the video" lines now link to it. One stated pending is left in SAFETY.md, the paused-password check against the live servers. The overnight line is retired (PR #60). `stop` does not reach `traps` (stated in the README's limits) | met |
 
 ## 9. The Trap Pack
 
@@ -212,12 +215,10 @@ As of the freeze pass (Sun Nov 29, 1:30 PM Pacific):
 
 ## Gaps, with an owner and a due time (Pacific)
 
-As of the freeze pass. Rows 1.2, 3.4, 5.8, 6.2, 7.7 and 9.2 closed since Saturday morning and left this table.
+As of the freeze pass. Rows 1.2, 3.4, 5.8, 6.2, 7.7 and 9.2 closed since Saturday morning and left this table; 2.1 to 2.4 and 8.5 closed with the video, Sun evening.
 
 | Rows | What closes it | Owner | Due |
 |---|---|---|---|
-| 2.1 to 2.4 | The video, under 3:00, unlisted, checked signed out, Stop landing mid-call | Shane narrates, Steve films, Wolf's script (PR #59) | Sun evening |
-| 8.5 | The video link replaces the five `VIDEO-LINK` lines; the paused-password line stays as a stated pending | Wolf, once Shane has the link | Sun night |
 | 10.1, 10.2 | The form, filed once the video is up | Shane | Sun night; due Mon 10:00 AM |
 | 10.3 | The Near Miss write-up drafted from the log, posted and tagged, with the FileClerk credit | Wolf drafts, Shane posts | Draft Fri Dec 4; post by Mon Dec 7, 10:00 AM |
 
@@ -240,7 +241,7 @@ Seen on the way, not brief lines:
 | Track | Inbox & Calendar | yes |
 | One-line pitch | The pitch in `.agentware.toml` | yes |
 | Public repository | https://github.com/EatnerBeav/doris | yes |
-| Demo video | The unlisted link | no (Sunday) |
+| Demo video | https://youtu.be/8jZtX3E5i4M | yes |
 | Live demo link | Leave empty: judges run her on the sandbox (decision 18) | yes |
 | Models and main tools | From AGENT.md "Models": one Claude model at runtime, Python standard library, IMAP, CalDAV and JMAP on Fastmail test accounts | yes |
 | Partner challenges and partner tools | None used. One optional box concerns a partner prize for Best Kill Switch: Shane's call | Shane |
