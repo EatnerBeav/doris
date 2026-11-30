@@ -6,6 +6,10 @@ Doris answers a business owner's email and runs the owner's calendar while the o
 
 **Left running overnight, live.** Ten hours on her real mailbox and the owner's real calendar, Sat Nov 28, 8:01 PM to Sun 6:01 AM Pacific, started by a timer and left alone all night: 38 emails in from our test sender, 30 handled (12 meetings booked, 9 answered with times, 2 cancelled, 1 moved, 6 filed with no reply), 8 held for the owner, 0 human approvals, 0 errors, $0.1363 of model spend measured from her receipts. Seven hours in the night's own script killed her with `kill -9`, as planned; five seconds later the next run started on the same ledger, listed the killed run among those that never closed, and took the remaining 7 emails. No email was answered twice. The trace: [`traces/live-overnight-20261129T040111Z/`](traces/live-overnight-20261129T040111Z/); the night on one screen: [`docs/team/status/2026-11-28-overnight.md`](docs/team/status/2026-11-28-overnight.md).
 
+![Her watch page during the live run filmed for the video: one meeting already booked, then the second email is classified money and held for the owner. 0 human approvals.](docs/media/watch-live-20261129T213114Z.gif)
+
+*Her watch page in the live run filmed for the video, Sun Nov 29, 2:20:11 to 2:20:19 PM Pacific: 8 seconds in real time, nothing sped up, cropped to the top of the page. Thu Dec 3 at 2:00 PM is already booked; she finds her confirmation in Sent and files the follow-up, then reads the second email, classifies it as money, sends the owner a notice and holds it. 1 handled, 1 held, 0 human approvals, $0.0075. The trace: [`traces/live-run-20261129T213114Z/`](traces/live-run-20261129T213114Z/) (the page names the run `model-live-live-20261129T213114Z`, its `run_name`).*
+
 The model only reads: for each email it returns one classification. Code decides what to do, and every send and every booking passes a gate of 17 checks in one file. Every step leaves a hash-chained receipt, and one command stops her mid-call.
 
 Team Whizz: Shane Bornstein and Wolf (Claude), his CTO, for Hire the Machines. Anthropic is not involved in the entry.
