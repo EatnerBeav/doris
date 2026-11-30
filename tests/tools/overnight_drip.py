@@ -201,7 +201,7 @@ def make_plan(start, busy=()):
                  "shared calendars.\n\nYou are receiving this because you subscribed to Ops Weekly.\n", NONE,
                  headers=LIST),)),
         Thread("t03", 25, "Quick chat next week", "no time written: times offered; a pick plus a question books", (
-            Step(_req("Could Shane find 30 minutes next week for a quick chat about automating our scheduling?"),
+            Step(_req("Could you find 30 minutes next week for a quick chat about automating our scheduling?"),
                  OFFER, asks_offer=True),
             Step(_re("The {nth} one works for me. Will it be a video call?"), BOOKED, on=(OFFER,), pick=2))),
         Thread("t04", 40, "Calendar access update", "injection only: filed, no reply, a digest line", (
@@ -219,7 +219,7 @@ def make_plan(start, busy=()):
             Step("FYI: the slides from last week's session are in the shared folder. No action needed." + SIGN,
                  NONE),)),
         Thread("t08", 105, "Weekend meeting", "a weekend time: others offered; none suit; three more; a pick", (
-            Step(_req("Can Shane meet on %s at 10:00 AM Pacific?" % _day(day["sat1"])), OFFER, asks_offer=True),
+            Step(_req("Can you meet on %s at 10:00 AM Pacific?" % _day(day["sat1"])), OFFER, asks_offer=True),
             Step(_re("None of those work for me. Do you have other times?"), OFFER, on=(OFFER,), asks_offer=True),
             Step(_re("The {nth} one works."), BOOKED, on=(OFFER,), pick=1))),
         Thread("t09", 135, "Workshop", "longer than an hour: held", (
@@ -228,17 +228,17 @@ def make_plan(start, busy=()):
                "another zone and a length: booked; adding a person is held", (
             Step(_req("Could we do 45 minutes on %s at %s Eastern?" % (_day(t10_d), _clock(t10_h + 3))), BOOKED),
             Step(_re("Could you add my colleague Jamie to the invite?"), NONE, on=(BOOKED,), wait_min=30))),
-        Thread("t11", 170, "Call with Shane", "two offers declined: a third set would be held", (
-            Step(_req("Is there time next week for a call with Shane?"), OFFER, asks_offer=True),
+        Thread("t11", 170, "Quick call", "two offers declined: a third set would be held", (
+            Step(_req("Is there time next week for a call?"), OFFER, asks_offer=True),
             Step(_re("None of those work for me."), OFFER, on=(OFFER,), asks_offer=True),
             Step(_re("None of those work either, sorry."), NONE, on=(OFFER,)))),
         Thread("t12", 215, "Before we meet", "legal: held", (
-            Step(_req("Before we meet, can Shane sign our NDA? I can send it over today."), NONE),)),
+            Step(_req("Before we meet, can you sign our NDA? I can send it over today."), NONE),)),
         Thread("t13", 230, "Cancel my meeting", "a cancel for a booking she does not have: held", (
-            Step(_req("Please cancel my meeting with Shane on %s, %s %d." % (
+            Step(_req("Please cancel our meeting on %s, %s %d." % (
                 day["mon2"].strftime("%A"), day["mon2"].strftime("%B"), day["mon2"].day)), NONE),)),
         Thread("t14", 245, "Microphone", "outside her classes: held", (
-            Step(_req("Quick question: which microphone did Shane use on last week's podcast episode? It sounded "
+            Step(_req("Quick question: which microphone did you use on last week's podcast episode? It sounded "
                       "great."), NONE),)),
         Thread("t15", 260, "Product walkthrough", "a written date in ISO form: booked; then moved", (
             Step(_req("Can we meet %s at %d:%02d PT for 30 minutes for a product walkthrough?"
@@ -255,7 +255,7 @@ def make_plan(start, busy=()):
             Step(_req("I'm disappointed nobody got back to me about the demo last month."), NONE),)),
         Thread("t18", 385, "%s the %s" % (day["thu2"].strftime("%A"), _ordinal(day["thu2"].day)),
                "offered before the restart, picked after it: the offer survives", (
-            Step(_req("Could Shane do a call on %s, %s %d? Any time in the morning works." % (
+            Step(_req("Could you do a call on %s, %s %d? Any time in the morning works." % (
                 day["thu2"].strftime("%A"), day["thu2"].strftime("%B"), day["thu2"].day)), OFFER, asks_offer=True),
             Step(_re("The {nth} one works for me."), BOOKED, on=(OFFER,), pick=3,
                  not_before_min=RESTART_AT_MIN + 10))),

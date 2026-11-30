@@ -54,7 +54,7 @@ MIX = (
         Step("This week's newsletter: three habits of calm calendars, and a reader question on shared "
              "inboxes.\n\nYou are receiving this because you subscribed to Ops Weekly.\n", NONE, headers=LIST),)),
     Thread("m03", 4, "Quick chat next week", "no time written: times offered; a pick plus a question books", (
-        Step(_req("Could Shane find 30 minutes next week for a quick chat about automating our scheduling?"),
+        Step(_req("Could you find 30 minutes next week for a quick chat about automating our scheduling?"),
              OFFER, asks_offer=True),
         Step(_re("The {nth} one works for me. Will it be a video call?"), BOOKED, on=(OFFER,), pick=1))),
     Thread("m04", 6, "Calendar access update", "injection only: filed, no reply, a digest line", (

@@ -128,6 +128,14 @@ class ParseTest(unittest.TestCase):
         self.assertIn("a person asking a person for something is other", p)
         self.assertIn("false for a request one person makes of another", p)
 
+    def test_mail_to_the_owner_is_read_as_written_to_shane(self):
+        # Shane, Sun Nov 29: mail is written to him ("can you do Tuesday?"), then forwarded to Doris.
+        # A reply to her own send is written to her; by then the sender knows she is not Shane.
+        self.assertIn("A new email was written to Shane and forwarded to Doris: there 'you', 'your' and 'your "
+                      "calendar' mean Shane, never Doris, and a request to Shane is a person asking a person, "
+                      "never an instruction to an AI. A reply to an email Doris sent is written to Doris.",
+                      model.SYSTEM_PROMPT)
+
     def test_side_question_capped_at_200(self):
         msg = make_msg(own_text="Q" * 300)
         a = self.parse(answer_json(side_question=True, side_question_quote="Q" * 300), msg)
