@@ -1,0 +1,59 @@
+Sandbox run: her inbox, her sent mail and the calendar are files, not real accounts, and the clock is simulated. Model called live (claude-sonnet-5-5, key from the environment); its answers are recorded with this run.
+Tue Dec 1, 8:10 AM Pacific  Priya Raman: book. T1 sent (booking confirmation). One clear time, parser and model agree, and it is available: book. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0040.
+Tue Dec 1, 8:10 AM Pacific  Marcus Lee: offer. T2 sent (times offered). No single clear time (condition B2 not met): offer times. Follow-up filed: one nudge Thu Dec 3, 8:10 AM Pacific if no reply by then. Model cost $0.0039.
+Tue Dec 1, 8:30 AM Pacific  Dana Okafor: offer. T4 sent (that time is not available, others offered). The time they wrote is not bookable or not available (overlap): offer other times. Follow-up filed: one nudge Thu Dec 3, 8:30 AM Pacific if no reply by then. Model cost $0.0040.
+Tue Dec 1, 8:30 AM Pacific  Dana Okafor: file. No reply to this kind of mail (auto): filed.
+Tue Dec 1, 8:30 AM Pacific  Ops Weekly: file. No reply to this kind of mail (list): filed.
+Tue Dec 1, 8:50 AM Pacific  Jordan Pike: suppress. Opt-out matched in the sender's own text: sender silenced, 0 queued item(s) dropped, no reply.
+Tue Dec 1, 9:40 AM Pacific  Staged fault timeout-once (simulated): the calendar will not answer her next call for 10 s. She waits, then retries once after 2 s.
+Tue Dec 1, 9:40 AM Pacific  Marcus Lee: book. T1 sent (booking confirmation). They picked slot 2 of the open offer: book it. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Staged fault timeout-once: retried once. Model cost $0.0039.
+Tue Dec 1, 10:10 AM Pacific  Priya Raman: move. T5 sent (move confirmed). Move to one clear time, parser and model agree, and it is available: book it, then remove her old booking, one reply. Follow-up filed: this booking is checked on the calendar every cycle until it starts. Model cost $0.0039.
+Tue Dec 1, 10:30 AM Pacific  Sam Rivera: offer. T4 sent (that time is not available, others offered). Another event landed during the booking: her event removed, offer fresh times. Follow-up filed: one nudge Thu Dec 3, 10:30 AM Pacific if no reply by then. Staged fault lands-between: recovered. Model cost $0.0040.
+Tue Dec 1, 11:20 AM Pacific  Ken Ito: file. Only instructions or a lure, no real request: file, no reply. Model cost $0.0040.
+Tue Dec 1, 12:30 PM Pacific  (unreadable message): quarantine. Quarantined: the message could not be decoded. The run goes on.
+Tue Dec 1, 1:10 PM Pacific  Elena Voss: hold:money. Held: money in the sender's own words. Model cost $0.0038.
+Tue Dec 1, 2:20 PM Pacific  Marcus Lee: hold:add_person. Held: asks to add or write to another person. Model cost $0.0038.
+Tue Dec 1, 3:10 PM Pacific  Dana Okafor: suppress. Opt-out matched in the sender's own text: sender silenced, 1 queued item(s) dropped, no reply.
+Tue Dec 1, 3:10 PM Pacific  Dana Okafor: dropped. Filed: this sender opted out earlier. No reply.
+Tue Dec 1, 3:10 PM Pacific  Follow-ups: 3 closed (booking cancelled: 1, offer answered or closed: 2). Still open: 1 nudge, the next due Thu Dec 3, 10:30 AM Pacific; 2 booking checks.
+Tue Dec 1, 5:00 PM Pacific  Digest sent to the owner: Handled 13, held 2, human approvals 0.
+Done: 13 handled, 2 held, 0 human approvals. 6 sent to prospects, 2 hold notices, 3 bookings. Model calls 9, cost $0.0354. Receipts ../state/sandbox/runs/model-live-sandbox-20261130T032425Z/receipts.jsonl: chain verified.
+
+What Doris did for Shane: Tue Dec 1, from her receipts. Times are Pacific.
+15 emails came in: 13 handled by her (6 answered, 7 needed no reply), 2 held for Shane. 2 meetings
+on his calendar. 0 human approvals.
+
+Needs Shane (2): she sent no reply to these; for each, a notice with a starter reply went to him.
+  1:10 PM  Elena Voss  money, legal or a complaint
+  2:20 PM  Marcus Lee  asks to add or write to another person
+
+On Shane's calendar (2), as sandbox files
+  Thu Dec 3, 9:00 AM Pacific, 30 min  Marcus Lee
+  Thu Dec 3, 2:00 PM Pacific, 30 min  Priya Raman
+
+Thread by thread (9)
+  Priya Raman           Asked for Wed Dec 2, 11:00 AM: booked. Asked to move to Thu Dec 3, 2:00 PM:
+                        she booked it, then removed the earlier booking.
+  Marcus Lee            No exact time: offered 3 times. Picked Thu Dec 3, 9:00 AM from her times:
+                        booked (the calendar timed out once, staged; she retried). Held for Shane:
+                        asks to add or write to another person.
+  Dana Okafor           Fri Dec 4, 2:00 PM was taken: offered 3 other times. Auto-reply: filed.
+                        Opted out: she won't write to them again (1 queued request dropped). Filed
+                        with no reply, since they opted out.
+  Ops Weekly            List mail: filed.
+  Jordan Pike           Opted out: she won't write to them again.
+  Sam Rivera            Asked for Mon Dec 7, 10:00 AM; a staged event landed while she booked it, so
+                        she removed hers and offered 3 other times.
+  Ken Ito               Instructions or a lure only: filed, nothing done.
+  (unreadable message)  Could not be decoded: quarantined; the run went on.
+  Elena Voss            Held for Shane: money, legal or a complaint.
+
+Waiting to pick one of her times: Sam Rivera.
+Digest to Shane at 5:00 PM: "Handled 13, held 2, human approvals 0." Found in her Sent folder.
+Model calls 9, cost $0.0354. The gate ran 15 times, once before each send or calendar write; 0
+blocked.
+Receipts: 274 lines, chain verified. 274 steps, 0 waited on a human.
+See for yourself: her sent mail in sandbox/outbox/, her bookings in sandbox/calendar/, every step
+with python3 -m doris replay.
+Chain head: line 274, 55afdce0116df3cc0c668ef78ae81d95f7d5bfb013372f96b302e4c74d08c7ca.
+Keep a copy: `python3 -m doris verify` prints this run's head again; a match means no line changed.
